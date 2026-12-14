@@ -71,7 +71,7 @@ def project(tmp_path, monkeypatch):
     scopes = tmp_path / "scopes"
     _write(scopes / "demo.toml", f"""
         name = "demo"
-        root = "{root}"
+        root = '{root}'
         [ledger]
         path = "questions"
         [[source]]
@@ -148,7 +148,7 @@ def test_ingest_profile_fallback(tmp_path, monkeypatch):
     _write(tmp_path / "hub" / "docs" / "decisions" / "0001-x.md", "# 0001. X\n\nWe chose X.\n")
     _write(tmp_path / "profiles" / "acme.toml", f"""
         name = "acme"
-        root = "{tmp_path / 'hub'}"
+        root = '{tmp_path / "hub"}'
         [raw]
         path = "docs/comms"
         [[knowledge]]
@@ -174,3 +174,14 @@ def test_cli_check_and_add_json(project, tmp_path, capsys):
 def test_parse_drafts_labels():
     ds = parse_drafts("1. Plain question?\nA-3: Labelled one?\n")
     assert [(d.label, d.text) for d in ds] == [("", "Plain question?"), ("A-3", "Labelled one?")]
+
+
+def test_an_unreadable_source_is_skipped_not_fatal(tmp_path, capsys):
+    from qna.sources import Source, read_sources
+    good = tmp_path / "notes"
+    _write(good / "a.md", "# Hours\n\nThe café opens at seven.\n")
+    missing = Source(path=str(tmp_path / "repo"), ref="no-such-branch")
+    (tmp_path / "repo").mkdir()
+    passages = list(read_sources([missing, Source(path=str(good))]))
+    assert any("seven" in p.text for p in passages)
+    assert "skipped source" in capsys.readouterr().err
