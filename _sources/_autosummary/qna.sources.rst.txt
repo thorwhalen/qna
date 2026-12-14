@@ -1,0 +1,20 @@
+qna.sources
+===========
+
+.. automodule:: qna.sources
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      read_source
+      read_sources
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Passage
+      Source
+   

@@ -1,0 +1,16 @@
+# qna
+
+> Never ask a person a question that is already answered: a Q&A ledger (one Markdown file per question) and the lookup every question-asking agent runs first.
+
+
+## Pages in this subsection
+
+- [qna](qna.html.md): qna: never ask a person a question that is already answered.
+- [qna.record](qna.record.html.md): The question record: one Markdown file per question, front matter then free sections.
+- [qna.scope](qna.scope.html.md): Scopes: which sources one project’s (or person’s) questions are checked against.
+- [qna.search](qna.search.html.md): Ranking passages against a draft question: BM25 by default, an embedder when given one.
+- [qna.sources](qna.sources.html.md): Sources: where a scope’s knowledge lives, read as passages a search can rank.
+
+## Optional
+
+- [Top-level llms.txt](../llms.txt): Complete documentation index.

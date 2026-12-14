@@ -1,0 +1,48 @@
+﻿qna
+===
+
+.. automodule:: qna
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add
+      check
+      load_scope
+      parse_drafts
+      parse_question
+      query_terms
+      read_source
+      read_sources
+      render_markdown
+      render_question
+      scopes_dir
+      to_json
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Answer
+      Draft
+      Finding
+      Hit
+      Index
+      Passage
+      Question
+      Result
+      Scope
+      Source
+   
+.. rubric:: Modules
+
+.. autosummary::
+   :toctree:
+   :recursive:
+
+   record
+   scope
+   search
+   sources

@@ -1,0 +1,21 @@
+qna.record
+==========
+
+.. automodule:: qna.record
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      parse_question
+      render_question
+      slugify
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Answer
+      Question
+   

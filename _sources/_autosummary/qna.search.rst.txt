@@ -1,0 +1,19 @@
+qna.search
+==========
+
+.. automodule:: qna.search
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      query_terms
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Hit
+      Index
+   

@@ -1,0 +1,19 @@
+qna.scope
+=========
+
+.. automodule:: qna.scope
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      load_scope
+      scopes_dir
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Scope
+   

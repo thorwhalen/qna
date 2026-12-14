@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "built_at": "2026-12-14T16:23:10Z",
+  "package": {
+    "name": "qna",
+    "version": "0.0.1",
+    "display_name": "qna",
+    "source": "pyproject.toml"
+  },
+  "git": {
+    "available": true,
+    "commit": "f3207bb99d3f94d77726ac9e33cac50995c7bfda",
+    "short_commit": "f3207bb",
+    "branch": "main",
+    "tags": [],
+    "dirty": false,
+    "remote_url": "https://github.com/thorwhalen/qna",
+    "commit_url": "https://github.com/thorwhalen/qna/commit/f3207bb99d3f94d77726ac9e33cac50995c7bfda",
+    "error": null
+  },
+  "ci": {
+    "provider": "github",
+    "repository": "thorwhalen/qna",
+    "sha": "f3207bb99d3f94d77726ac9e33cac50995c7bfda",
+    "sha_in_history": true,
+    "ref": "refs/heads/main",
+    "ref_name": "main",
+    "run_id": "49333690650",
+    "run_url": "https://github.com/thorwhalen/qna/actions/runs/49333690650",
+    "server_url": "https://github.com"
+  },
+  "tools": {
+    "epythet": "0.2.26",
+    "sphinx": "9.1.1",
+    "docutils": "0.22.4",
+    "python": "3.12.16"
+  },
+  "config": {
+    "theme": "auto",
+    "html_theme": "pydata_sphinx_theme",
+    "accent": "#844700",
+    "mode": "auto",
+    "api_generator": "autosummary",
+    "ignore": [
+      "tests/",
+      "scrap/",
+      "examples/"
+    ],
+    "agent_outputs": true,
+    "aggregates": [
+      "md"
+    ],
+    "ai_artifacts": true,
+    "provenance": true,
+    "docs_dir": "docsrc"
+  },
+  "site": {
+    "modules_documented": 5,
+    "objects_documented": 48
+  },
+  "pypi": {
+    "checked": true,
+    "latest": null,
+    "relation": "unknown",
+    "error": null
+  },
+  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout f3207bb99d3f94d77726ac9e33cac50995c7bfda\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "warnings": [],
+  "alignment": {
+    "aligned": true,
+    "notes": []
+  }
+}
