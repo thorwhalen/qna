@@ -114,8 +114,7 @@ def _from_ingest(name: str, *, generated: tuple[str, ...] = INGEST_GENERATED) ->
     root = Path(data.get("root", f.parent)).expanduser()
     out = [_source(root, k) for k in data.get("knowledge", [])]
     if "raw" in data and data["raw"].get("path"):
-        out.append(_source(root, {"path": data["raw"]["path"], "kind": "comms",
-                                  "exclude": list(generated)}))
+        out.append(_source(root, {"path": data["raw"]["path"], "kind": "comms", "exclude": list(generated)}))
     return out
 
 
