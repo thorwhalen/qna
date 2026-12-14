@@ -99,8 +99,14 @@ def _source(root: Path, d: dict, *, default_kind: str = "notes") -> Source:
     )
 
 
-def _from_ingest(name: str) -> list[Source]:
-    """The sources an ingest profile names: its knowledge folders, then its raw records."""
+# Files ingest writes about its records rather than records themselves: the generated index,
+# the per-run digests and findings. The takeaways beside each record carry the same claims.
+INGEST_GENERATED = ("INDEX.md", "*__digest.md", "*__findings.json")
+
+
+def _from_ingest(name: str, *, generated: tuple[str, ...] = INGEST_GENERATED) -> list[Source]:
+    """The sources an ingest profile names: its knowledge folders, then its raw records
+    (without the files ingest generates about them, ``generated``)."""
     f = Path(name).expanduser()
     if not f.is_file():
         f = _ingest_profiles_dir() / f"{name}.toml"
@@ -108,7 +114,8 @@ def _from_ingest(name: str) -> list[Source]:
     root = Path(data.get("root", f.parent)).expanduser()
     out = [_source(root, k) for k in data.get("knowledge", [])]
     if "raw" in data and data["raw"].get("path"):
-        out.append(_source(root, {"path": data["raw"]["path"], "kind": "comms"}))
+        out.append(_source(root, {"path": data["raw"]["path"], "kind": "comms",
+                                  "exclude": list(generated)}))
     return out
 
 

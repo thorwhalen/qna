@@ -281,13 +281,17 @@ def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iter
 def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
     """The passages of several sources, each read once."""
     seen: set[tuple[str, str]] = set()
+    anchors: set[str] = set()  # a file inside two overlapping sources is ranked once, from the first
     for s in sources:
         key = (s.repo, "") if s.kind == "issues" else (str(Path(s.path).expanduser().resolve()), s.ref)
         if key in seen:
             continue
         seen.add(key)
         try:
-            yield from read_source(s, max_chars=max_chars)
+            for p in read_source(s, max_chars=max_chars):
+                if p.anchor not in anchors:
+                    anchors.add(p.anchor)
+                    yield p
         except (subprocess.CalledProcessError, FileNotFoundError, OSError) as e:
             # one unreadable source (a branch since deleted, a missing folder, no gh) must not
             # stop the lookup; say which one was skipped so the report can name it as not searched
