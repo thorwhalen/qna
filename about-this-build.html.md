@@ -2,16 +2,18 @@
 
 # About this build
 
-This documentation was built on **2026-12-14 16:29 UTC** from commit <a href="https://github.com/thorwhalen/qna/commit/b15712df27f6bba905cbc1240209c74659409113"><code>b15712d</code></a> on branch <code>main</code>, for **qna 0.0.1** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 16:39 UTC** from commit <a href="https://github.com/thorwhalen/qna/commit/909add07ffe9ef116fe37905af33107954e84527"><code>909add0</code></a> on branch <code>main</code>, for **qna 0.0.2** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.2) is behind the latest release on PyPI (0.0.3): `pip install qna` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                       |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/qna/commit/b15712df27f6bba905cbc1240209c74659409113"><code>b15712df27f6bba905cbc1240209c74659409113</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/qna/commit/909add07ffe9ef116fe37905af33107954e84527"><code>909add07ffe9ef116fe37905af33107954e84527</code></a> |
 | Branch              | <code>main</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                  |
 | Working tree        | clean                                                                                                                                                 |
@@ -22,9 +24,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/qna</code>                                                                |
-| Run          | <a href="https://github.com/thorwhalen/qna/actions/runs/49335195788">49335195788</a>       |
+| Run          | <a href="https://github.com/thorwhalen/qna/actions/runs/49337350354">49337350354</a>       |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b15712df27f6bba905cbc1240209c74659409113</code> (in the history of the built commit) |
+| Event commit | <code>909add07ffe9ef116fe37905af33107954e84527</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +51,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-<code>qna</code> is not on PyPI.
+Latest release: <a href="https://pypi.org/project/qna/0.0.3/">0.0.3</a>, newer than the documented version (0.0.2).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/qna && cd qna
-git checkout b15712df27f6bba905cbc1240209c74659409113
+git checkout 909add07ffe9ef116fe37905af33107954e84527
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

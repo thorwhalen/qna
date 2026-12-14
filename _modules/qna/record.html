@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d45e8c67"></script>
+    <script src="../../_static/documentation_options.js?v=e3a6060d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.1" />
+  <meta name="docsearch:version" content="0.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -787,8 +787,22 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1"># Keys written first, in this order; any other key keeps its place after them.</span>
 <span class="n">KEY_ORDER</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"id"</span><span class="p">,</span> <span class="s2">"question"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"working_answer"</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"weight"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">,</span> <span class="s2">"asked_of"</span><span class="p">,</span>
-    <span class="s2">"matters_for"</span><span class="p">,</span> <span class="s2">"raised"</span><span class="p">,</span> <span class="s2">"asked"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"superseded_by"</span><span class="p">,</span> <span class="s2">"valid_until"</span><span class="p">,</span> <span class="s2">"related"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">,</span>
+    <span class="s2">"id"</span><span class="p">,</span>
+    <span class="s2">"question"</span><span class="p">,</span>
+    <span class="s2">"status"</span><span class="p">,</span>
+    <span class="s2">"working_answer"</span><span class="p">,</span>
+    <span class="s2">"confidence"</span><span class="p">,</span>
+    <span class="s2">"weight"</span><span class="p">,</span>
+    <span class="s2">"ask"</span><span class="p">,</span>
+    <span class="s2">"asked_of"</span><span class="p">,</span>
+    <span class="s2">"matters_for"</span><span class="p">,</span>
+    <span class="s2">"raised"</span><span class="p">,</span>
+    <span class="s2">"asked"</span><span class="p">,</span>
+    <span class="s2">"kind"</span><span class="p">,</span>
+    <span class="s2">"superseded_by"</span><span class="p">,</span>
+    <span class="s2">"valid_until"</span><span class="p">,</span>
+    <span class="s2">"related"</span><span class="p">,</span>
+    <span class="s2">"source"</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -890,8 +904,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">a</span> <span class="o">=</span> <span class="n">_ANSWER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
         <span class="k">if</span> <span class="n">a</span><span class="p">:</span>
             <span class="n">q</span><span class="o">.</span><span class="n">answers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="n">Answer</span><span class="p">(</span><span class="n">when</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"when"</span><span class="p">],</span> <span class="n">who</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"who"</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">gist</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"gist"</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
-                       <span class="n">where</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"where"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">link</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"link"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="n">Answer</span><span class="p">(</span>
+                    <span class="n">when</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"when"</span><span class="p">],</span>
+                    <span class="n">who</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"who"</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+                    <span class="n">gist</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"gist"</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+                    <span class="n">where</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"where"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="n">link</span><span class="o">=</span><span class="n">a</span><span class="p">[</span><span class="s2">"link"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="p">)</span>
     <span class="k">return</span> <span class="n">q</span></div>
 
@@ -912,8 +931,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="render_question">
 <a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.render_question">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">render_question</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">basis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">answers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Answer</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-                    <span class="n">extra_sections</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">render_question</span><span class="p">(</span>
+    <span class="n">meta</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">basis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">answers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Answer</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">extra_sections</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The text of a question file, front matter keys in the usual order.</span>
 
 <span class="sd">    &gt;&gt;&gt; text = render_question({"status": "open", "question": "Is the shop open on Sundays?", "id": "q-002"})</span>

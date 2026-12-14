@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-14T16:29:49Z",
+  "built_at": "2026-12-14T16:39:48Z",
   "package": {
     "name": "qna",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "display_name": "qna",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b15712df27f6bba905cbc1240209c74659409113",
-    "short_commit": "b15712d",
+    "commit": "909add07ffe9ef116fe37905af33107954e84527",
+    "short_commit": "909add0",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/qna",
-    "commit_url": "https://github.com/thorwhalen/qna/commit/b15712df27f6bba905cbc1240209c74659409113",
+    "commit_url": "https://github.com/thorwhalen/qna/commit/909add07ffe9ef116fe37905af33107954e84527",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/qna",
-    "sha": "b15712df27f6bba905cbc1240209c74659409113",
+    "sha": "909add07ffe9ef116fe37905af33107954e84527",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49335195788",
-    "run_url": "https://github.com/thorwhalen/qna/actions/runs/49335195788",
+    "run_id": "49337350354",
+    "run_url": "https://github.com/thorwhalen/qna/actions/runs/49337350354",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": null,
-    "relation": "unknown",
+    "latest": "0.0.3",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout b15712df27f6bba905cbc1240209c74659409113\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout 909add07ffe9ef116fe37905af33107954e84527\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.2) is behind the latest release on PyPI (0.0.3): `pip install qna` gives newer code than these docs describe."
+    ]
   }
 }
