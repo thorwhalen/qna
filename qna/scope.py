@@ -82,8 +82,13 @@ def _resolve(root: Path, path: str) -> str:
 
 def _source(root: Path, d: dict, *, default_kind: str = "notes") -> Source:
     if d.get("repo"):  # a GitHub issue register
-        return Source(path="", kind="issues", repo=d["repo"], label=d.get("label", ""),
-                      audience=d.get("audience", "shared"))
+        return Source(
+            path="",
+            kind="issues",
+            repo=d["repo"],
+            label=d.get("label", ""),
+            audience=d.get("audience", "shared"),
+        )
     return Source(
         path=_resolve(root, d["path"]),
         kind=d.get("kind", default_kind),
@@ -132,5 +137,6 @@ def load_scope(name_or_path: str) -> Scope:
     if data.get("ingest_profile"):
         sources += _from_ingest(data["ingest_profile"])
     ledger = data.get("ledger", {}).get("path", "")
-    return Scope(name=data.get("name", f.stem), sources=tuple(sources),
-                 ledger=_resolve(root, ledger) if ledger else "")
+    return Scope(
+        name=data.get("name", f.stem), sources=tuple(sources), ledger=_resolve(root, ledger) if ledger else ""
+    )

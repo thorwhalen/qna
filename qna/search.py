@@ -82,8 +82,10 @@ class Index:
         self.passages = list(passages)
         self._db = sqlite3.connect(":memory:")
         self._db.execute("CREATE VIRTUAL TABLE p USING fts5(heading, text, tokenize='porter unicode61')")
-        self._db.executemany("INSERT INTO p(rowid, heading, text) VALUES (?, ?, ?)",
-                             [(i, p.heading, p.text) for i, p in enumerate(self.passages)])
+        self._db.executemany(
+            "INSERT INTO p(rowid, heading, text) VALUES (?, ?, ?)",
+            [(i, p.heading, p.text) for i, p in enumerate(self.passages)],
+        )
         self._embedder = embedder
         self._vectors = None
         if embedder is not None and self.passages:
@@ -107,7 +109,9 @@ class Index:
         scored = sorted(((i, _cosine(q, v)) for i, v in enumerate(self._vectors)), key=lambda x: -x[1])
         return scored[:limit]
 
-    def search(self, question: str | Sequence[str], *, k: int = 6, max_per_file: int = MAX_PER_FILE) -> list[Hit]:
+    def search(
+        self, question: str | Sequence[str], *, k: int = 6, max_per_file: int = MAX_PER_FILE
+    ) -> list[Hit]:
         """The ``k`` closest passages, at most ``max_per_file`` from any one file.
 
         ``question`` may be several wordings of one question (a list, or one string with

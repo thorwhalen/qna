@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 """``qna`` on the command line.
 
-    qna check SCOPE [DRAFTS]       # DRAFTS: a file, or - / nothing for stdin; --json, -k N, --out F
-    qna add SCOPE [CANDIDATES]     # JSON list of candidates in, JSON list of actions out; --dry-run
-    qna list SCOPE                 # the question records the scope holds, one per line
-    qna sources SCOPE              # the sources a scope reads, with passage counts
-    qna extract-spec               # the extraction instructions and the candidate schema (for agents)
+qna check SCOPE [DRAFTS]       # DRAFTS: a file, or - / nothing for stdin; --json, -k N, --out F
+qna add SCOPE [CANDIDATES]     # JSON list of candidates in, JSON list of actions out; --dry-run
+qna list SCOPE                 # the question records the scope holds, one per line
+qna sources SCOPE              # the sources a scope reads, with passage counts
+qna extract-spec               # the extraction instructions and the candidate schema (for agents)
 """
 
 from __future__ import annotations
@@ -40,7 +40,9 @@ def _embedder(name: str):
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="qna", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        prog="qna", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="what the scope already holds about each draft question")
     c.add_argument("scope", help="a scope name (~/.config/qna/scopes), a path, or an ingest profile name")
@@ -73,8 +75,16 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "add":
         scope = load_scope(args.scope)
         cands = json.loads(_read(args.candidates))
-        print(json.dumps(add(cands if isinstance(cands, list) else [cands], ledger=scope.ledger_path(),
-                             dry_run=args.dry_run), indent=2))
+        print(
+            json.dumps(
+                add(
+                    cands if isinstance(cands, list) else [cands],
+                    ledger=scope.ledger_path(),
+                    dry_run=args.dry_run,
+                ),
+                indent=2,
+            )
+        )
     elif args.cmd == "list":
         for p in read_sources(load_scope(args.scope).sources):
             if p.kind == "questions" and p.record:

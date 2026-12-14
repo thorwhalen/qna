@@ -73,8 +73,22 @@ _COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 # Keys written first, in this order; any other key keeps its place after them.
 KEY_ORDER = (
-    "id", "question", "status", "working_answer", "confidence", "weight", "ask", "asked_of",
-    "matters_for", "raised", "asked", "kind", "superseded_by", "valid_until", "related", "source",
+    "id",
+    "question",
+    "status",
+    "working_answer",
+    "confidence",
+    "weight",
+    "ask",
+    "asked_of",
+    "matters_for",
+    "raised",
+    "asked",
+    "kind",
+    "superseded_by",
+    "valid_until",
+    "related",
+    "source",
 )
 
 
@@ -159,8 +173,13 @@ def parse_question(text: str, *, path: str = "") -> Question:
         a = _ANSWER.match(line.strip())
         if a:
             q.answers.append(
-                Answer(when=a["when"], who=a["who"].strip(), gist=a["gist"].strip(),
-                       where=a["where"] or "", link=a["link"] or "")
+                Answer(
+                    when=a["when"],
+                    who=a["who"].strip(),
+                    gist=a["gist"].strip(),
+                    where=a["where"] or "",
+                    link=a["link"] or "",
+                )
             )
     return q
 
@@ -175,8 +194,9 @@ def slugify(text: str, *, max_words: int = 6) -> str:
     return "-".join(words[:max_words]) or "question"
 
 
-def render_question(meta: Mapping[str, str], *, basis: str = "", answers: Iterable[Answer] = (),
-                    extra_sections: str = "") -> str:
+def render_question(
+    meta: Mapping[str, str], *, basis: str = "", answers: Iterable[Answer] = (), extra_sections: str = ""
+) -> str:
     """The text of a question file, front matter keys in the usual order.
 
     >>> text = render_question({"status": "open", "question": "Is the shop open on Sundays?", "id": "q-002"})

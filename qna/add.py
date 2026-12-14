@@ -37,8 +37,21 @@ __all__ = ["VERBS", "add"]
 
 VERBS = ("new", "answers", "confirms", "contradicts", "supersedes")
 _QFILE = re.compile(r"^q-(\d{3,})-.*\.md$")
-_META_KEYS = ("status", "working_answer", "confidence", "weight", "ask", "asked_of", "matters_for",
-              "raised", "asked", "kind", "superseded_by", "valid_until", "related")
+_META_KEYS = (
+    "status",
+    "working_answer",
+    "confidence",
+    "weight",
+    "ask",
+    "asked_of",
+    "matters_for",
+    "raised",
+    "asked",
+    "kind",
+    "superseded_by",
+    "valid_until",
+    "related",
+)
 
 
 def _next_id(ledger: Path) -> str:
@@ -56,8 +69,13 @@ def _find(ledger: Path, qid: str) -> Path:
 def _answer(c: Mapping) -> Answer:
     src = str(c["source"])
     link = src if re.match(r"^[a-z]+:", src) else ""
-    return Answer(when=c.get("when") or dt.date.today().isoformat(), who=c.get("who", "unknown"),
-                  gist=c.get("gist", ""), where=c.get("where", "source"), link=link or src)
+    return Answer(
+        when=c.get("when") or dt.date.today().isoformat(),
+        who=c.get("who", "unknown"),
+        gist=c.get("gist", ""),
+        where=c.get("where", "source"),
+        link=link or src,
+    )
 
 
 def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = False) -> list[dict]:
@@ -115,8 +133,15 @@ def _with_answer(text: str, meta: Mapping[str, str], a: Answer) -> str:
     if not m:
         body = body.rstrip() + "\n\n## Answers\n\n" + a.line() + "\n"
     else:
-        nxt = re.search(r"^## ", body[m.end():], re.M)
+        nxt = re.search(r"^## ", body[m.end() :], re.M)
         cut = m.end() + (nxt.start() if nxt else len(body) - m.end())
-        section = body[m.end():cut].rstrip()
-        body = body[: m.end()] + section + ("\n" if section else "\n\n") + a.line() + "\n\n" + body[cut:].lstrip()
+        section = body[m.end() : cut].rstrip()
+        body = (
+            body[: m.end()]
+            + section
+            + ("\n" if section else "\n\n")
+            + a.line()
+            + "\n\n"
+            + body[cut:].lstrip()
+        )
     return front + body.rstrip() + "\n"
