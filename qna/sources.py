@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -220,4 +221,11 @@ def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[P
         if key in seen:
             continue
         seen.add(key)
-        yield from read_source(s, max_chars=max_chars)
+        try:
+            yield from read_source(s, max_chars=max_chars)
+        except (subprocess.CalledProcessError, FileNotFoundError, OSError) as e:
+            # one unreadable source (a branch since deleted, a missing folder, no gh) must not
+            # stop the lookup; say which one was skipped so the report can name it as not searched
+            where = s.repo or f"{s.path}{'@' + s.ref if s.ref else ''}"
+            detail = (getattr(e, "stderr", "") or str(e)).strip().splitlines()[:1]
+            print(f"qna: skipped source {where}: {detail[0] if detail else e}", file=sys.stderr)
