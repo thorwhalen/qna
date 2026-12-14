@@ -5,14 +5,15 @@ A source is a file or folder, optionally read at a git ref (a branch not merged 
 where the newest answers sit). Each file becomes passages:
 
 - a **question record** (front matter with ``question:``) is one passage, the whole record;
-- a **decision** (an ADR) is one passage, titled as the question it settles;
+- a **GitHub issue register** (``repo = "owner/name"``) gives one passage per issue;
+- a **decision** (an ADR) is cut like any text, with its title in front of every heading path;
 - any other Markdown or text file is cut into passages of a few paragraphs, each carrying its
   heading path and its first line number, so a hit points at ``path#L<n>``.
 
 >>> import tempfile, pathlib
 >>> d = pathlib.Path(tempfile.mkdtemp())
 >>> _ = (d / "notes.md").write_text("# Call\\n\\n## Data\\n\\nThe stock count runs weekly.\\n")
->>> [(p.anchor.split('/')[-1], p.heading) for p in read_source(Source(path=str(d)))]
+>>> [(pathlib.Path(p.anchor).name, p.heading) for p in read_source(Source(path=str(d)))]
 [('notes.md#L5', 'Call > Data')]
 """
 
