@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-14T16:23:10Z",
+  "built_at": "2026-12-14T16:29:49Z",
   "package": {
     "name": "qna",
     "version": "0.0.1",
@@ -9,24 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "f3207bb99d3f94d77726ac9e33cac50995c7bfda",
-    "short_commit": "f3207bb",
+    "commit": "b15712df27f6bba905cbc1240209c74659409113",
+    "short_commit": "b15712d",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/qna",
-    "commit_url": "https://github.com/thorwhalen/qna/commit/f3207bb99d3f94d77726ac9e33cac50995c7bfda",
+    "commit_url": "https://github.com/thorwhalen/qna/commit/b15712df27f6bba905cbc1240209c74659409113",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/qna",
-    "sha": "f3207bb99d3f94d77726ac9e33cac50995c7bfda",
+    "sha": "b15712df27f6bba905cbc1240209c74659409113",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49333690650",
-    "run_url": "https://github.com/thorwhalen/qna/actions/runs/49333690650",
+    "run_id": "49335195788",
+    "run_url": "https://github.com/thorwhalen/qna/actions/runs/49335195788",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -64,7 +64,7 @@
     "relation": "unknown",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout f3207bb99d3f94d77726ac9e33cac50995c7bfda\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout b15712df27f6bba905cbc1240209c74659409113\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

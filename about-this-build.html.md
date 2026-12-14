@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-14 16:23 UTC** from commit <a href="https://github.com/thorwhalen/qna/commit/f3207bb99d3f94d77726ac9e33cac50995c7bfda"><code>f3207bb</code></a> on branch <code>main</code>, for **qna 0.0.1** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 16:29 UTC** from commit <a href="https://github.com/thorwhalen/qna/commit/b15712df27f6bba905cbc1240209c74659409113"><code>b15712d</code></a> on branch <code>main</code>, for **qna 0.0.1** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                       |
 |---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/qna/commit/f3207bb99d3f94d77726ac9e33cac50995c7bfda"><code>f3207bb99d3f94d77726ac9e33cac50995c7bfda</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/qna/commit/b15712df27f6bba905cbc1240209c74659409113"><code>b15712df27f6bba905cbc1240209c74659409113</code></a> |
 | Branch              | <code>main</code>                                                                                                                                     |
 | Tags at this commit | none                                                                                                                                                  |
 | Working tree        | clean                                                                                                                                                 |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/qna</code>                                                                |
-| Run          | <a href="https://github.com/thorwhalen/qna/actions/runs/49333690650">49333690650</a>       |
+| Run          | <a href="https://github.com/thorwhalen/qna/actions/runs/49335195788">49335195788</a>       |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f3207bb99d3f94d77726ac9e33cac50995c7bfda</code> (in the history of the built commit) |
+| Event commit | <code>b15712df27f6bba905cbc1240209c74659409113</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,7 +55,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ```bash
 git clone https://github.com/thorwhalen/qna && cd qna
-git checkout f3207bb99d3f94d77726ac9e33cac50995c7bfda
+git checkout b15712df27f6bba905cbc1240209c74659409113
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

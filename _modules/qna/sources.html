@@ -719,14 +719,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">where the newest answers sit). Each file becomes passages:</span>
 
 <span class="sd">- a **question record** (front matter with ``question:``) is one passage, the whole record;</span>
-<span class="sd">- a **decision** (an ADR) is one passage, titled as the question it settles;</span>
+<span class="sd">- a **GitHub issue register** (``repo = "owner/name"``) gives one passage per issue;</span>
+<span class="sd">- a **decision** (an ADR) is cut like any text, with its title in front of every heading path;</span>
 <span class="sd">- any other Markdown or text file is cut into passages of a few paragraphs, each carrying its</span>
 <span class="sd">  heading path and its first line number, so a hit points at ``path#L&lt;n&gt;``.</span>
 
 <span class="sd">&gt;&gt;&gt; import tempfile, pathlib</span>
 <span class="sd">&gt;&gt;&gt; d = pathlib.Path(tempfile.mkdtemp())</span>
 <span class="sd">&gt;&gt;&gt; _ = (d / "notes.md").write_text("# Call\\n\\n## Data\\n\\nThe stock count runs weekly.\\n")</span>
-<span class="sd">&gt;&gt;&gt; [(p.anchor.split('/')[-1], p.heading) for p in read_source(Source(path=str(d)))]</span>
+<span class="sd">&gt;&gt;&gt; [(pathlib.Path(p.anchor).name, p.heading) for p in read_source(Source(path=str(d)))]</span>
 <span class="sd">[('notes.md#L5', 'Call &gt; Data')]</span>
 <span class="sd">"""</span>
 
@@ -735,6 +736,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -945,7 +947,14 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="k">yield from</span> <span class="n">read_source</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span></div>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield from</span> <span class="n">read_source</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">subprocess</span><span class="o">.</span><span class="n">CalledProcessError</span><span class="p">,</span> <span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="c1"># one unreadable source (a branch since deleted, a missing folder, no gh) must not</span>
+            <span class="c1"># stop the lookup; say which one was skipped so the report can name it as not searched</span>
+            <span class="n">where</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">repo</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">path</span><span class="si">}{</span><span class="s1">'@'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">s</span><span class="o">.</span><span class="n">ref</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">s</span><span class="o">.</span><span class="n">ref</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"stderr"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[:</span><span class="mi">1</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"qna: skipped source </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">detail</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">detail</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span></div>
 
 </pre></div>
 
