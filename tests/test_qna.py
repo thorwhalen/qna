@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: MIT
+"""End-to-end tests of qna on an invented project: records, decisions, notes, a git branch, an ingest profile."""
+
+import json
+import subprocess
+import textwrap
+from pathlib import Path
+
+import pytest
+
+from qna import add, check, load_scope, parse_drafts, read_sources
+from qna.__main__ import main
+
+
+def _write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(textwrap.dedent(text).lstrip())
+    return path
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A small invented project: a ledger, an ADR, meeting notes, and a scope that names them."""
+    root = tmp_path / "hub"
+    _write(root / "questions" / "q-001-delivery-day.md", """
+        ---
+        id: q-001
+        question: Which day are deliveries made to the north shop?
+        status: answered
+        working_answer: Tuesday mornings
+        asked: 2025-03-04, https://example.org/threads/17
+        ---
+
+        ## Basis
+
+        From the rota spreadsheet.
+
+        ## Answers
+
+        - 2025-03-05 · lena · [email](https://example.org/mail/88): Tuesday mornings, before 9.
+        """)
+    _write(root / "questions" / "q-002-weekly-stock-count.md", """
+        ---
+        id: q-002
+        question: Can the flour stock be counted every week?
+        status: open
+        asked: 2025-03-10, https://example.org/threads/21
+        ---
+
+        ## Answers
+
+        """)
+    _write(root / "decisions" / "0003-day-old-loaves.md", """
+        # 0003. Day-old loaves go to the food bank
+
+        ## Context
+
+        Unsold bread piles up at closing time.
+
+        ## Decision
+
+        Unsold loaves go to the food bank each evening; none are sold the next day.
+        """)
+    _write(root / "notes" / "2025-03-01-rota.md", """
+        # Rota, 1 March
+
+        ## Opening hours
+
+        The café opens at seven on weekdays and at eight on Sundays.
+        """)
+    scopes = tmp_path / "scopes"
+    _write(scopes / "demo.toml", f"""
+        name = "demo"
+        root = "{root}"
+        [ledger]
+        path = "questions"
+        [[source]]
+        path = "questions"
+        kind = "questions"
+        [[source]]
+        path = "decisions"
+        kind = "decision"
+        [[source]]
+        path = "notes"
+        kind = "notes"
+        """)
+    monkeypatch.setenv("QNA_SCOPES", str(scopes))
+    monkeypatch.setenv("INGEST_PROFILES", str(tmp_path / "profiles"))
+    return root
+
+
+def test_check_finds_answered_record_and_hints(project):
+    [r] = check(["On which day does the north shop get its deliveries?"], scope="demo")
+    top = r.hits[0]
+    assert "q-001" in top.anchor and top.kind == "questions"
+    assert top.hint.startswith("answered in q-001")
+
+
+def test_check_hints_chase_for_asked_and_unanswered(project):
+    [r] = check(["Could the flour stock be counted weekly?"], scope="demo")
+    assert "chase" in r.hits[0].hint
+
+
+def test_decision_answers_an_unasked_question(project):
+    [r] = check(["Can yesterday's unsold bread be sold the next morning?"], scope="demo")
+    assert any(h.kind == "decision" and "0003" in h.anchor for h in r.hits)
+
+
+def test_second_wording_finds_what_the_first_misses(project):
+    first = check(["When can customers first get a coffee?"], scope="demo")[0]
+    both = check(["When can customers first get a coffee? || café opening hours weekdays Sundays"], scope="demo")[0]
+    assert not any("2025-03-01-rota" in h.anchor for h in first.hits[:1])
+    assert "2025-03-01-rota" in both.hits[0].anchor
+
+
+def test_git_ref_source(tmp_path):
+    repo = tmp_path / "repo"
+    _write(repo / "docs" / "a.md", "# A\n\nOn main.\n")
+    run = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+    run("init", "-q", "-b", "main")
+    run("-c", "user.email=a@example.org", "-c", "user.name=a", "add", ".")
+    run("-c", "user.email=a@example.org", "-c", "user.name=a", "commit", "-qm", "a")
+    run("checkout", "-qb", "answers")
+    _write(repo / "docs" / "b.md", "# B\n\nThe answer sits on a branch.\n")
+    run("-c", "user.email=a@example.org", "-c", "user.name=a", "add", ".")
+    run("-c", "user.email=a@example.org", "-c", "user.name=a", "commit", "-qm", "b")
+    run("checkout", "-q", "main")
+    from qna import Source
+    ps = list(read_sources([Source(path=str(repo / "docs"), ref="answers")]))
+    assert any("b.md@answers#L3" in p.anchor for p in ps)
+
+
+def test_add_new_then_answer_then_contradict(project):
+    ledger = project / "questions"
+    [r] = add([{"question": "Is the rye loaf baked on Saturdays?", "source": "notes.md#L1"}], ledger=ledger)
+    assert r["id"] == "q-003"
+    add([{"target": "q-003", "verb": "answers", "when": "2025-04-02", "who": "ada", "gist": "yes, two batches",
+          "source": "https://example.org/m/9"}], ledger=ledger)
+    add([{"target": "q-003", "verb": "contradicts", "when": "2025-04-03", "who": "bram", "gist": "only in winter",
+          "source": "https://example.org/m/10"}], ledger=ledger)
+    text = next(ledger.glob("q-003-*.md")).read_text()
+    assert "status: contradicted" in text and text.count("· ada ·") == 1 and "only in winter" in text
+    with pytest.raises(ValueError):
+        add([{"question": "No source?"}], ledger=ledger)
+
+
+def test_ingest_profile_fallback(tmp_path, monkeypatch):
+    _write(tmp_path / "hub" / "docs" / "decisions" / "0001-x.md", "# 0001. X\n\nWe chose X.\n")
+    _write(tmp_path / "profiles" / "acme.toml", f"""
+        name = "acme"
+        root = "{tmp_path / 'hub'}"
+        [raw]
+        path = "docs/comms"
+        [[knowledge]]
+        path = "docs/decisions"
+        kind = "decision"
+        """)
+    monkeypatch.setenv("QNA_SCOPES", str(tmp_path / "none"))
+    monkeypatch.setenv("INGEST_PROFILES", str(tmp_path / "profiles"))
+    s = load_scope("acme")
+    assert [x.kind for x in s.sources] == ["decision", "comms"]
+
+
+def test_cli_check_and_add_json(project, tmp_path, capsys):
+    drafts = _write(tmp_path / "d.txt", "Q1: On which day does the north shop get deliveries?\n")
+    assert main(["check", "demo", str(drafts), "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out[0]["draft"]["label"] == "Q1" and "q-001" in out[0]["hits"][0]["anchor"]
+    cands = _write(tmp_path / "c.json", json.dumps([{"question": "New one?", "source": "x.md#L1"}]))
+    assert main(["add", "demo", str(cands), "--dry-run"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["action"] == "new"
+
+
+def test_parse_drafts_labels():
+    ds = parse_drafts("1. Plain question?\nA-3: Labelled one?\n")
+    assert [(d.label, d.text) for d in ds] == [("", "Plain question?"), ("A-3", "Labelled one?")]

@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: MIT
+"""Sources: where a scope's knowledge lives, read as passages a search can rank.
+
+A source is a file or folder, optionally read at a git ref (a branch not merged yet is often
+where the newest answers sit). Each file becomes passages:
+
+- a **question record** (front matter with ``question:``) is one passage, the whole record;
+- a **decision** (an ADR) is one passage, titled as the question it settles;
+- any other Markdown or text file is cut into passages of a few paragraphs, each carrying its
+  heading path and its first line number, so a hit points at ``path#L<n>``.
+
+>>> import tempfile, pathlib
+>>> d = pathlib.Path(tempfile.mkdtemp())
+>>> _ = (d / "notes.md").write_text("# Call\\n\\n## Data\\n\\nThe stock count runs weekly.\\n")
+>>> [(p.anchor.split('/')[-1], p.heading) for p in read_source(Source(path=str(d)))]
+[('notes.md#L5', 'Call > Data')]
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from qna.record import parse_question
+
+__all__ = ["KINDS", "Passage", "Source", "read_source", "read_sources"]
+
+KINDS = ("questions", "issues", "decision", "spec", "kb", "plan", "focus", "notes", "transcript", "comms", "other")
+TEXT_SUFFIXES = (".md", ".markdown", ".txt")
+DEFAULT_CHUNK_CHARS = 1200
+_DATE = re.compile(r"(20\d{2}-\d{2}-\d{2})")
+
+
+@dataclass(frozen=True)
+class Source:
+    """A file or folder to read, with its kind, an optional git ref and a label."""
+
+    path: str
+    kind: str = "notes"
+    ref: str = ""  # a git ref (branch, tag, commit) to read instead of the working tree
+    label: str = ""
+    audience: str = "private"  # private | shared | public: who may read what this source holds
+    exclude: tuple[str, ...] = ()  # glob patterns, relative to path
+    repo: str = ""  # owner/name of a GitHub repository whose issues are a question register (kind "issues")
+
+
+@dataclass(frozen=True)
+class Passage:
+    """A piece of a source that a search ranks: its text, where it is, and what it is."""
+
+    anchor: str  # path#L<line>, with @<ref> after the path when read from a git ref
+    text: str
+    kind: str
+    heading: str = ""
+    date: str = ""
+    record: dict = field(default_factory=dict)  # for question records: id, status, asked, answers
+
+
+def _git_root(path: Path) -> Path:
+    out = subprocess.run(["git", "-C", str(path if path.is_dir() else path.parent), "rev-parse",
+                          "--show-toplevel"], capture_output=True, text=True, check=True)
+    return Path(out.stdout.strip())
+
+
+def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
+    """(relative-to-source path, text) for each text file under ``path`` at git ``ref``."""
+    root = _git_root(path)
+    rel = path.resolve().relative_to(root.resolve()).as_posix()
+    rel = "" if rel == "." else rel
+    listed = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", ref, "--", rel or "."],
+                            capture_output=True, text=True, check=True).stdout.split("\n")
+    for name in filter(None, listed):
+        if name.endswith(TEXT_SUFFIXES):
+            text = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{name}"],
+                                  capture_output=True, text=True, check=True).stdout
+            yield str(root / name), text
+
+
+def _files(source: Source) -> Iterator[tuple[str, str]]:
+    path = Path(source.path).expanduser()
+    if source.ref:
+        yield from _files_at_ref(path, source.ref)
+        return
+    if path.is_file():
+        yield str(path), path.read_text(errors="replace")
+        return
+    if not path.is_dir():
+        return
+    for f in sorted(path.rglob("*")):
+        if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES):
+            continue
+        rel = f.relative_to(path)
+        if any(part.startswith(".") for part in rel.parts) or any(rel.match(g) for g in source.exclude):
+            continue
+        yield str(f), f.read_text(errors="replace")
+
+
+def _chunks(text: str, *, max_chars: int) -> Iterator[tuple[int, str, str]]:
+    """(first line number, heading path, text) for runs of paragraphs under one heading."""
+    headings: list[tuple[int, str]] = []
+    buf: list[str] = []
+    start = 0
+    size = 0
+
+    def heading_path() -> str:
+        return " > ".join(h for _, h in headings)
+
+    def flush():
+        nonlocal buf, size
+        body = "\n".join(buf).strip()
+        if body:
+            yield start, heading_path(), body
+        buf, size = [], 0
+
+    in_fence = False
+    for n, line in enumerate(text.splitlines(), start=1):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        h = None if in_fence else re.match(r"^(#{1,6})\s+(.*)$", line)
+        if h:
+            yield from flush()
+            level = len(h.group(1))
+            headings = [x for x in headings if x[0] < level] + [(level, h.group(2).strip())]
+            continue
+        if not buf and not line.strip():
+            continue
+        if not buf:
+            start = n
+        # a long run breaks at a blank line (or at any line once well over the limit)
+        if size > max_chars and (not line.strip() or size > 2 * max_chars):
+            yield from flush()
+            if not line.strip():
+                continue
+            start = n
+        buf.append(line)
+        size += len(line) + 1
+    yield from flush()
+
+
+def _anchor(file: str, ref: str, line: int) -> str:
+    return f"{file}@{ref}#L{line}" if ref else f"{file}#L{line}"
+
+
+def _gh_issues(repo: str) -> list[dict]:
+    """Every issue of ``repo`` (open and closed) with its comments, through the GitHub CLI."""
+    out = subprocess.run(
+        ["gh", "issue", "list", "-R", repo, "--state", "all", "--limit", "1000", "--json",
+         "number,title,body,state,createdAt,closedAt,url,comments"],
+        capture_output=True, text=True, check=True).stdout
+    return json.loads(out or "[]")
+
+
+def issue_passages(issues: Iterable[dict], *, repo: str) -> Iterator[Passage]:
+    """One passage per issue of a question register: the title is the question, the body and
+    comments the rest. An open issue is a question asked and not yet answered; a closed one
+    was answered (or dropped) and its comments say how.
+
+    >>> [p] = issue_passages([{"number": 4, "title": "Is the oven gas or electric?", "body": "",
+    ...     "state": "OPEN", "createdAt": "2025-03-01T10:00:00Z", "url": "https://example.org/i/4",
+    ...     "comments": []}], repo="acme/asks")
+    >>> p.anchor, p.record["status"], p.record["asked"]
+    ('https://example.org/i/4', 'open', '2025-03-01, https://example.org/i/4')
+    """
+    for i in issues:
+        comments = i.get("comments") or []
+        answers = [f"- {c.get('createdAt', '')[:10]} · {(c.get('author') or {}).get('login', '?')} · "
+                   f"{' '.join((c.get('body') or '').split())[:200]}" for c in comments]
+        closed = i.get("state", "").upper() == "CLOSED"
+        record = {"id": f"{repo}#{i['number']}", "question": i["title"],
+                  "status": "answered" if closed else "open",
+                  "asked": f"{i.get('createdAt', '')[:10]}, {i.get('url', '')}",
+                  "working_answer": "", "answers": answers if closed else []}
+        text = "\n".join([i["title"], i.get("body") or ""] + [c.get("body") or "" for c in comments])
+        yield Passage(anchor=i.get("url") or f"{repo}#{i['number']}", text=text, kind="questions",
+                      heading=f"{repo}#{i['number']} {i['title']}", date=i.get("createdAt", "")[:10],
+                      record=record)
+
+
+def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
+    """The passages of one source."""
+    if source.kind == "issues":
+        yield from issue_passages(_gh_issues(source.repo), repo=source.repo)
+        return
+    for file, text in _files(source):
+        m = _DATE.search(Path(file).name)
+        date = m.group(1) if m else ""
+        if text.startswith("---"):
+            try:
+                q = parse_question(text, path=file)
+            except ValueError:
+                q = None
+            if q is not None:
+                record = {"id": q.id, "status": q.status, "asked": q.meta.get("asked", ""),
+                          "working_answer": q.working_answer, "question": q.question,
+                          "answers": [a.line() for a in q.answers]}
+                yield Passage(anchor=_anchor(file, source.ref, 1), text=q.text(), kind="questions",
+                              heading=f"{q.id} {q.question}".strip(), date=date, record=record)
+                continue
+        title = ""
+        if source.kind == "decision":
+            # a decision answers a question even when none was asked: keep its title on every passage
+            title = next((ln.lstrip("# ").strip() for ln in text.splitlines() if ln.startswith("#")),
+                         Path(file).stem)
+        for line, heading, body in _chunks(text, max_chars=max_chars):
+            if title and not heading.startswith(title):
+                heading = f"{title} > {heading}" if heading else title
+            yield Passage(anchor=_anchor(file, source.ref, line), text=body, kind=source.kind,
+                          heading=heading, date=date)
+
+
+def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
+    """The passages of several sources, each read once."""
+    seen: set[tuple[str, str]] = set()
+    for s in sources:
+        key = (s.repo, "") if s.kind == "issues" else (str(Path(s.path).expanduser().resolve()), s.ref)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield from read_source(s, max_chars=max_chars)
