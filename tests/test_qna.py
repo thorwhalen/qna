@@ -206,3 +206,36 @@ def test_ingest_generated_files_skipped_and_overlap_ranked_once(tmp_path, monkey
     both = list(read_sources([Source(path=str(tmp_path / "hub" / "docs")), *sources]))
     anchors = [p.anchor for p in both]
     assert len(anchors) == len(set(anchors))
+
+
+def test_dry_run_numbers_a_batch_like_the_real_run(tmp_path):
+    ledger = tmp_path / "q"
+    batch = [{"question": f"Question number {w}?", "source": "n.md#L1"} for w in ("one", "two", "three")]
+    dry = [r["id"] for r in add(batch, ledger=ledger, dry_run=True)]
+    assert not ledger.exists()
+    real = [r["id"] for r in add(batch, ledger=ledger)]
+    assert dry == real == ["q-001", "q-002", "q-003"]
+
+
+def test_answers_appends_a_line_and_keeps_the_working_answer(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "When is the stock count?", "source": "n.md#L1", "status": "assumed",
+          "working_answer": "Weekly, Mondays"}], ledger=ledger)
+    add([{"target": "q-001", "verb": "answers", "gist": "not spelled out", "who": "ada",
+          "source": "https://example.org/m/1"}], ledger=ledger)
+    text = next(ledger.glob("q-001-*.md")).read_text()
+    assert "working_answer: Weekly, Mondays" in text and "status: assumed" in text
+    assert "not spelled out" in text
+    add([{"target": "q-001", "verb": "answers", "gist": "Mondays", "who": "bram", "status": "answered",
+          "working_answer": "Mondays", "source": "https://example.org/m/2"}], ledger=ledger)
+    text = next(ledger.glob("q-001-*.md")).read_text()
+    assert "working_answer: Mondays" in text and "status: answered" in text
+
+
+def test_a_source_with_a_note_becomes_a_link_and_a_label(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "Is it in the spec?", "gist": "yes", "who": "ada",
+          "source": "https://example.org/spec.md (Part 2, A13)"}], ledger=ledger)
+    text = next(ledger.glob("q-001-*.md")).read_text()
+    assert "[Part 2, A13](https://example.org/spec.md)" in text
+    assert "(https://example.org/spec.md (" not in text
