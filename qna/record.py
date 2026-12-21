@@ -104,7 +104,12 @@ class Answer:
 
     def line(self) -> str:
         """The ``## Answers`` line for this answer."""
-        where = f"[{self.where or 'source'}]({self.link}): " if self.link else ""
+        if self.link:
+            where = f"[{self.where or 'source'}]({self.link}): "
+        elif self.where and self.where != "source":  # a source that is text, not a link
+            where = f"({self.where}) "
+        else:
+            where = ""
         return f"- {self.when} · {self.who} · {where}{self.gist}"
 
 

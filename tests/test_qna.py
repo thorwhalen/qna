@@ -268,7 +268,8 @@ def test_links_with_brackets_or_spaces_and_prose_sources_stay_readable(tmp_path)
     q1 = parse_question(next(ledger.glob("q-001-*.md")).read_text())
     q2 = parse_question(next(ledger.glob("q-002-*.md")).read_text())
     assert q1.answers[0].link == "https://en.wikipedia.org/wiki/Foo_%28bar%29" and q1.answers[0].gist == "yes"
-    assert q2.answers[0].link == "" and "Meeting with Ada" in q2.answers[0].gist
+    assert q2.answers[0].link == "" and q2.answers[0].gist.startswith("(Meeting with Ada (2025-03-01))")
+    assert "from Meeting with Ada (2025-03-01)" in next(ledger.glob("q-002-*.md")).read_text()
 
 
 def test_next_id_sees_a_file_named_without_a_slug(tmp_path):
@@ -277,3 +278,25 @@ def test_next_id_sees_a_file_named_without_a_slug(tmp_path):
     (ledger / "q-001.md").write_text("---\nid: q-001\nquestion: x\n---\n")
     [r] = add([{"question": "Another one?", "source": "n.md#L1"}], ledger=ledger)
     assert r["id"] == "q-002"
+
+
+def test_a_prose_source_does_not_reach_the_working_answer_and_spaces_in_urls_are_encoded(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "Who signs?", "source": "n.md#L1"}], ledger=ledger)
+    add([{"target": "q-001", "gist": "the manager", "who": "ada",
+          "source": "Meeting with Ada (2025-03-01)"}], ledger=ledger)
+    q = parse_question(next(ledger.glob("q-001-*.md")).read_text())
+    assert q.working_answer == "the manager" and q.status == "answered"
+    add([{"question": "Spaces?", "gist": "yes", "who": "ada", "source": "https://x.org/a b.md"}],
+        ledger=ledger)
+    q2 = parse_question(next(ledger.glob("q-002-*.md")).read_text())
+    assert q2.answers[0].link == "https://x.org/a%20b.md"
+
+
+def test_answers_gives_a_first_working_answer_only_to_an_open_record(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "Who signs?", "source": "n.md#L1", "status": "retired"}], ledger=ledger)
+    add([{"target": "q-001", "gist": "late answer", "who": "ada", "source": "https://x.org/1"}],
+        ledger=ledger)
+    q = parse_question(next(ledger.glob("q-001-*.md")).read_text())
+    assert q.status == "retired" and q.working_answer == "" and len(q.answers) == 1

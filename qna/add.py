@@ -63,14 +63,24 @@ def _next_id(ledger: Path, *, assigned: Iterable[str] = ()) -> str:
     return f"q-{(max(nums) + 1 if nums else 1):03d}"
 
 
-_SOURCE_NOTE = re.compile(r"^(?P<link>\S+)\s+\((?P<note>.+)\)$")
+_SOURCE_NOTE = re.compile(r"^(?P<link>.+?)\s+\((?P<note>[^()]+)\)$")
+_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*://", re.I)
+_LINKISH = re.compile(r"^\S*[/#]\S*$|^\S+\.\w{1,5}$")  # a path, an anchor or a file name
 
 
-def _split_source(src: str) -> tuple[str, str]:
-    """``'https://x/spec.md (Part 2, A13)'`` -> ``('https://x/spec.md', 'Part 2, A13')``; a bare link keeps no note."""
-    m = _SOURCE_NOTE.match(src.strip())
-    link, note = (m["link"], m["note"]) if m else (src.strip(), "")
-    return _safe_link(link), note.strip()
+def _split_source(src: str) -> tuple[str, str, str]:
+    """A candidate's ``source`` as ``(link, note, prose)``.
+
+    ``'https://x/spec.md (Part 2, A13)'`` is a link and its note; ``'notes.md#L3'`` a link;
+    anything that does not look like a link or an anchor (``'Meeting with Ada (2025-03-01)'``)
+    is ``prose``, kept as text rather than made into a broken link.
+    """
+    src = src.strip()
+    m = _SOURCE_NOTE.match(src)
+    link, note = (m["link"].strip(), m["note"].strip()) if m else (src, "")
+    if _SCHEME.match(link) or _LINKISH.match(link):
+        return _safe_link(link), note, ""
+    return "", "", src
 
 
 def _safe_link(link: str) -> str:
@@ -92,16 +102,12 @@ def _find(ledger: Path, qid: str) -> Path:
 
 
 def _answer(c: Mapping) -> Answer:
-    link, note = _split_source(str(c["source"]))
-    gist = c.get("gist", "")
-    if " " in str(c["source"]).strip() and not _SOURCE_NOTE.match(str(c["source"]).strip()):
-        # Prose, not a link or an anchor: keep it as text rather than as a broken link.
-        gist, link = f"({str(c['source']).strip()}) {gist}".strip(), ""
+    link, note, prose = _split_source(str(c["source"]))
     return Answer(
         when=c.get("when") or dt.date.today().isoformat(),
         who=c.get("who", "unknown"),
-        gist=gist,
-        where=c.get("where") or note or "source",  # the note labels the link
+        gist=c.get("gist", ""),
+        where=c.get("where") or note or prose or "source",  # the note labels the link
         link=link,
     )
 
@@ -124,10 +130,9 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
             assigned.append(qid)
             meta = {"id": qid, "question": c["question"], "status": c.get("status", "open")}
             meta |= {k: str(c[k]) for k in _META_KEYS if c.get(k) and k != "status"}
-            link, note = _split_source(str(c["source"]))
-            meta.setdefault(
-                "raised", f"{dt.date.today().isoformat()}, from {link}" + (f" ({note})" if note else "")
-            )
+            link, note, prose = _split_source(str(c["source"]))
+            origin = prose or link + (f" ({note})" if note else "")
+            meta.setdefault("raised", f"{dt.date.today().isoformat()}, from {origin}")
             if meta["status"] not in STATUSES:
                 raise ValueError(f"status must be one of {STATUSES}")
             answers = [_answer(c)] if c.get("gist") else []
@@ -146,13 +151,14 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
         elif verb == "answers":
             # An answer line; the record's own fields stay, unless the candidate gives them or
             # the record had no working answer yet (then the answer is its first one).
+            first = q.status == "open" and not q.working_answer and bool(a.gist)
             if c.get("status"):
                 meta["status"] = _check_status(c["status"])
-            elif q.status == "open" and not q.working_answer and a.gist:
+            elif first:
                 meta["status"] = "answered"
             if c.get("working_answer"):
                 meta["working_answer"] = str(c["working_answer"])
-            elif not q.working_answer and a.gist:
+            elif first:
                 meta["working_answer"] = a.gist
         elif verb == "contradicts":
             meta["status"] = "contradicted"
