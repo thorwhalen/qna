@@ -5,8 +5,9 @@ A candidate is a JSON object. With no ``target`` (or verb ``new``) it becomes a 
 with ``target`` (a record id) and a verb, it updates that record:
 
 - ``confirms``: append the answer; status becomes ``checked`` if it was ``answered``;
-- ``answers``: append the answer, and nothing else; the status and working answer change only
-  when the candidate carries ``status`` or ``working_answer`` itself;
+- ``answers``: append the answer; the status and working answer change only when the
+  candidate carries ``status`` or ``working_answer``, or the record is ``open`` with no
+  working answer yet (then the gist is its first working answer and the status ``answered``);
 - ``contradicts``: append the answer; status becomes ``contradicted``;
 - ``supersedes``: append the answer; working answer replaced, status ``answered``.
 
@@ -37,7 +38,7 @@ from qna.record import STATUSES, Answer, parse_question, render_question, slugif
 __all__ = ["VERBS", "add"]
 
 VERBS = ("new", "answers", "confirms", "contradicts", "supersedes")
-_QFILE = re.compile(r"^q-(\d{3,})-.*\.md$")
+_QFILE = re.compile(r"^q-(\d{3,})(?:-.*)?\.md$")
 _META_KEYS = (
     "status",
     "working_answer",
@@ -68,7 +69,19 @@ _SOURCE_NOTE = re.compile(r"^(?P<link>\S+)\s+\((?P<note>.+)\)$")
 def _split_source(src: str) -> tuple[str, str]:
     """``'https://x/spec.md (Part 2, A13)'`` -> ``('https://x/spec.md', 'Part 2, A13')``; a bare link keeps no note."""
     m = _SOURCE_NOTE.match(src.strip())
-    return (m["link"], m["note"]) if m else (src.strip(), "")
+    link, note = (m["link"], m["note"]) if m else (src.strip(), "")
+    return _safe_link(link), note.strip()
+
+
+def _safe_link(link: str) -> str:
+    """``link`` with the characters that end a markdown link target encoded."""
+    return link.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+
+
+def _check_status(status) -> str:
+    if status not in STATUSES:
+        raise ValueError(f"status must be one of {STATUSES}, not {status!r}")
+    return status
 
 
 def _find(ledger: Path, qid: str) -> Path:
@@ -80,10 +93,14 @@ def _find(ledger: Path, qid: str) -> Path:
 
 def _answer(c: Mapping) -> Answer:
     link, note = _split_source(str(c["source"]))
+    gist = c.get("gist", "")
+    if " " in str(c["source"]).strip() and not _SOURCE_NOTE.match(str(c["source"]).strip()):
+        # Prose, not a link or an anchor: keep it as text rather than as a broken link.
+        gist, link = f"({str(c['source']).strip()}) {gist}".strip(), ""
     return Answer(
         when=c.get("when") or dt.date.today().isoformat(),
         who=c.get("who", "unknown"),
-        gist=c.get("gist", ""),
+        gist=gist,
         where=c.get("where") or note or "source",  # the note labels the link
         link=link,
     )
@@ -126,11 +143,17 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
         meta = dict(q.meta)
         if verb == "confirms" and q.status == "answered":
             meta["status"] = "checked"
-        elif verb == "answers":  # an answer line only; the record's own fields stay unless given
+        elif verb == "answers":
+            # An answer line; the record's own fields stay, unless the candidate gives them or
+            # the record had no working answer yet (then the answer is its first one).
             if c.get("status"):
-                meta["status"] = c["status"]
+                meta["status"] = _check_status(c["status"])
+            elif q.status == "open" and not q.working_answer and a.gist:
+                meta["status"] = "answered"
             if c.get("working_answer"):
                 meta["working_answer"] = str(c["working_answer"])
+            elif not q.working_answer and a.gist:
+                meta["working_answer"] = a.gist
         elif verb == "contradicts":
             meta["status"] = "contradicted"
         elif verb == "supersedes":

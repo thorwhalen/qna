@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from qna.record import parse_question
 from qna import add, check, load_scope, parse_drafts, read_sources
 from qna.__main__ import main
 
@@ -239,3 +240,40 @@ def test_a_source_with_a_note_becomes_a_link_and_a_label(tmp_path):
     text = next(ledger.glob("q-001-*.md")).read_text()
     assert "[Part 2, A13](https://example.org/spec.md)" in text
     assert "(https://example.org/spec.md (" not in text
+
+
+def test_answers_on_an_open_record_gives_it_its_first_working_answer(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "Who signs the order?", "source": "n.md#L1"}], ledger=ledger)
+    add([{"target": "q-001", "gist": "the shop manager", "who": "ada", "source": "https://x.org/1"}],
+        ledger=ledger)
+    text = next(ledger.glob("q-001-*.md")).read_text()
+    assert "status: answered" in text and "working_answer: the shop manager" in text
+
+
+def test_a_bad_status_on_answers_is_refused(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "Who signs the order?", "source": "n.md#L1"}], ledger=ledger)
+    with pytest.raises(ValueError, match="status must be one of"):
+        add([{"target": "q-001", "verb": "answers", "status": "bogus", "gist": "x",
+              "source": "https://x.org/1"}], ledger=ledger)
+
+
+def test_links_with_brackets_or_spaces_and_prose_sources_stay_readable(tmp_path):
+    ledger = tmp_path / "q"
+    add([{"question": "Is Foo documented?", "gist": "yes", "who": "ada",
+          "source": "https://en.wikipedia.org/wiki/Foo_(bar)"}], ledger=ledger)
+    add([{"question": "Was the meeting held?", "gist": "yes", "who": "ada",
+          "source": "Meeting with Ada (2025-03-01)"}], ledger=ledger)
+    q1 = parse_question(next(ledger.glob("q-001-*.md")).read_text())
+    q2 = parse_question(next(ledger.glob("q-002-*.md")).read_text())
+    assert q1.answers[0].link == "https://en.wikipedia.org/wiki/Foo_%28bar%29" and q1.answers[0].gist == "yes"
+    assert q2.answers[0].link == "" and "Meeting with Ada" in q2.answers[0].gist
+
+
+def test_next_id_sees_a_file_named_without_a_slug(tmp_path):
+    ledger = tmp_path / "q"
+    ledger.mkdir()
+    (ledger / "q-001.md").write_text("---\nid: q-001\nquestion: x\n---\n")
+    [r] = add([{"question": "Another one?", "source": "n.md#L1"}], ledger=ledger)
+    assert r["id"] == "q-002"

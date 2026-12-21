@@ -27,7 +27,7 @@ Skip small talk, anything about a person's health, beliefs or private life, and 
  "verb": "new"}
 ```
 
-To update an existing record, use `{"target": "q-015", "verb": "answers|confirms|contradicts|supersedes", "when", "who", "gist", "source"}`. Every candidate needs a `source`: an answer nobody can re-open is not recorded. `gist` is a paraphrase in a line, never a whole message body.
+To update an existing record, use `{"target": "q-015", "verb": "answers|confirms|contradicts|supersedes", "when", "who", "gist", "source"}`. Every candidate needs a `source`: an answer nobody can re-open is not recorded. `gist` is a paraphrase in a line, never a whole message body. `answers` appends the line and leaves the record's status and working answer alone, except on an `open` record with no working answer (then the gist becomes it and the status `answered`); add `status` or `working_answer` to the candidate to set them. A `source` is a bare link or anchor, optionally followed by a note in brackets (`https://… (Part 2)`); other text is kept as text.
 
 ## Quality bar
 
