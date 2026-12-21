@@ -43,14 +43,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A file or folder to read, with its kind, an optional git ref and a label.
 
-### qna.sources.read_source(source, , max_chars=1200)
+### qna.sources.read_source(source, `*`, max_chars=1200)
 
 The passages of one source.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](#qna.sources.Passage)]
 
-### qna.sources.read_sources(sources, , max_chars=1200)
+### qna.sources.read_sources(sources, `*`, max_chars=1200)
 
 The passages of several sources, each read once.
 

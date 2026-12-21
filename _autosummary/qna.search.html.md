@@ -34,13 +34,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A passage, its rank score (higher is closer) and which legs found it.
 
-### *class* qna.search.Index(passages, , embedder=None)
+### *class* qna.search.Index(passages, `*`, embedder=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An in-memory index of passages, searched one draft question at a time.
 
-#### search(question, , k=6, max_per_file=2)
+#### search(question, `*`, k=6, max_per_file=2)
 
 The `k` closest passages, at most `max_per_file` from any one file.
 
@@ -51,7 +51,7 @@ words and the project’s own terms both count.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Hit`](#qna.search.Hit)]
 
-### qna.search.query_terms(text, , min_len=3)
+### qna.search.query_terms(text, `*`, min_len=3)
 
 The words of a question worth searching for, in order, each once.
 

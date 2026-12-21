@@ -75,13 +75,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A passage, its rank score (higher is closer) and which legs found it.
 
-### *class* qna.Index(passages, , embedder=None)
+### *class* qna.Index(passages, `*`, embedder=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An in-memory index of passages, searched one draft question at a time.
 
-#### search(question, , k=6, max_per_file=2)
+#### search(question, `*`, k=6, max_per_file=2)
 
 The `k` closest passages, at most `max_per_file` from any one file.
 
@@ -136,14 +136,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A file or folder to read, with its kind, an optional git ref and a label.
 
-### qna.add(candidates, , ledger, dry_run=False)
+### qna.add(candidates, `*`, ledger, dry_run=False)
 
 Apply candidates to the ledger folder; return what was done (or would be, with `dry_run`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### qna.check(drafts, , scope=None, passages=None, k=8, embedder=None)
+### qna.check(drafts, `*`, scope=None, passages=None, k=8, embedder=None)
 
 What the scope (or the given passages) already holds about each draft question.
 
@@ -172,14 +172,14 @@ or a JSON list of strings or of `{"text", "label"}` objects.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Draft`](#qna.Draft)]
 
-### qna.parse_question(text, , path='')
+### qna.parse_question(text, `*`, path='')
 
 Parse a question file’s text. Raises `ValueError` when it has no `question:` key.
 
 * **Return type:**
   [`Question`](qna.record.html.md#qna.record.Question)
 
-### qna.query_terms(text, , min_len=3)
+### qna.query_terms(text, `*`, min_len=3)
 
 The words of a question worth searching for, in order, each once.
 
@@ -191,21 +191,21 @@ The words of a question worth searching for, in order, each once.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### qna.read_source(source, , max_chars=1200)
+### qna.read_source(source, `*`, max_chars=1200)
 
 The passages of one source.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](qna.sources.html.md#qna.sources.Passage)]
 
-### qna.read_sources(sources, , max_chars=1200)
+### qna.read_sources(sources, `*`, max_chars=1200)
 
 The passages of several sources, each read once.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](qna.sources.html.md#qna.sources.Passage)]
 
-### qna.render_markdown(results, , title='Repeat check')
+### qna.render_markdown(results, `*`, title='Repeat check')
 
 A report to read before asking: per draft, the hits and their hints, and a verdict line
 left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask).
@@ -213,7 +213,7 @@ left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### qna.render_question(meta, , basis='', answers=(), extra_sections='')
+### qna.render_question(meta, `*`, basis='', answers=(), extra_sections='')
 
 The text of a question file, front matter keys in the usual order.
 

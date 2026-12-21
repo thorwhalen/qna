@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-14T16:39:48Z",
+  "built_at": "2026-12-21T09:58:20Z",
   "package": {
     "name": "qna",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "display_name": "qna",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "909add07ffe9ef116fe37905af33107954e84527",
-    "short_commit": "909add0",
+    "commit": "1656a51e4a23672a4c413cf5f01c46553558f89f",
+    "short_commit": "1656a51",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/qna",
-    "commit_url": "https://github.com/thorwhalen/qna/commit/909add07ffe9ef116fe37905af33107954e84527",
+    "commit_url": "https://github.com/thorwhalen/qna/commit/1656a51e4a23672a4c413cf5f01c46553558f89f",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/qna",
-    "sha": "909add07ffe9ef116fe37905af33107954e84527",
+    "sha": "1656a51e4a23672a4c413cf5f01c46553558f89f",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49337350354",
-    "run_url": "https://github.com/thorwhalen/qna/actions/runs/49337350354",
+    "run_id": "50775029119",
+    "run_url": "https://github.com/thorwhalen/qna/actions/runs/50775029119",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.3",
+    "latest": "0.0.4",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout 909add07ffe9ef116fe37905af33107954e84527\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout 1656a51e4a23672a4c413cf5f01c46553558f89f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.2) is behind the latest release on PyPI (0.0.3): `pip install qna` gives newer code than these docs describe."
+      "The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install qna` gives newer code than these docs describe."
     ]
   }
 }

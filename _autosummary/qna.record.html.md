@@ -94,14 +94,14 @@ What a search sees: the question, its working answer, its answers and basis.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### qna.record.parse_question(text, , path='')
+### qna.record.parse_question(text, `*`, path='')
 
 Parse a question file’s text. Raises `ValueError` when it has no `question:` key.
 
 * **Return type:**
   [`Question`](#qna.record.Question)
 
-### qna.record.render_question(meta, , basis='', answers=(), extra_sections='')
+### qna.record.render_question(meta, `*`, basis='', answers=(), extra_sections='')
 
 The text of a question file, front matter keys in the usual order.
 
@@ -116,7 +116,7 @@ The text of a question file, front matter keys in the usual order.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### qna.record.slugify(text, , max_words=6)
+### qna.record.slugify(text, `*`, max_words=6)
 
 A short file-name slug from a question.
 

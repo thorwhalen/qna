@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e3a6060d"></script>
+    <script src="../../_static/documentation_options.js?v=47de8214"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.2" />
+  <meta name="docsearch:version" content="0.0.3" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -822,7 +822,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.Answer.line">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The ``## Answers`` line for this answer."""</span>
-        <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">where</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'source'</span><span class="si">}</span><span class="s2">](</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">link</span><span class="si">}</span><span class="s2">): "</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">link</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">link</span><span class="p">:</span>
+            <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">where</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'source'</span><span class="si">}</span><span class="s2">](</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">link</span><span class="si">}</span><span class="s2">): "</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">where</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">where</span> <span class="o">!=</span> <span class="s2">"source"</span><span class="p">:</span>  <span class="c1"># a source that is text, not a link</span>
+            <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">where</span><span class="si">}</span><span class="s2">) "</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">where</span> <span class="o">=</span> <span class="s2">""</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">when</span><span class="si">}</span><span class="s2"> · </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">who</span><span class="si">}</span><span class="s2"> · </span><span class="si">{</span><span class="n">where</span><span class="si">}{</span><span class="bp">self</span><span class="o">.</span><span class="n">gist</span><span class="si">}</span><span class="s2">"</span></div>
 </div>
 

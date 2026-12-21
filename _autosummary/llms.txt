@@ -2,7 +2,6 @@
 
 > Never ask a person a question that is already answered: a Q&A ledger (one Markdown file per question) and the lookup every question-asking agent runs first.
 
-
 ## Pages in this subsection
 
 - [qna](qna.html.md): qna: never ask a person a question that is already answered.

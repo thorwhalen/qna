@@ -2,18 +2,17 @@
 
 > Never ask a person a question that is already answered: a Q&A ledger (one Markdown file per question) and the lookup every question-asking agent runs first.
 
-
 ## Pages
 
 - [qna](index.html.md): Never ask a person a question that is already answered.
-- [API reference](api.html.md): | &#96;qna&#96;   | qna: never ask a person a question that is already answered.   |
+- [API reference](api.html.md): | qna | qna: never ask a person a question that is already answered. |
 - [qna](_autosummary/qna.html.md): qna: never ask a person a question that is already answered.
 - [qna.record](_autosummary/qna.record.html.md): The question record: one Markdown file per question, front matter then free sections.
 - [qna.scope](_autosummary/qna.scope.html.md): Scopes: which sources one project’s (or person’s) questions are checked against.
 - [qna.search](_autosummary/qna.search.html.md): Ranking passages against a draft question: BM25 by default, an embedder when given one.
 - [qna.sources](_autosummary/qna.sources.html.md): Sources: where a scope’s knowledge lives, read as passages a search can rank.
-- [For AI agents](ai-agents.html.md): &#96;qna&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 16:39 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [For AI agents](ai-agents.html.md): qna ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-21 09:58 UTC from commit 1656a51 on branch main, for qna 0.0...
 
 ## Optional
 
