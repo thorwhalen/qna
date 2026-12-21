@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qna"
-version = "0.0.3"
+version = "0.0.4"
 description = "Never ask a person a question that is already answered: a Q&A ledger (one Markdown file per question) and the lookup every question-asking agent runs first."
 readme = "README.md"
 requires-python = ">=3.11"
