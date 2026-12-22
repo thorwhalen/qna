@@ -55,11 +55,12 @@ __all__ = [
     "TEMPLATE_FILE",
     "Answer",
     "Question",
+    "Template",
+    "front_lines",
     "parse_question",
-    "render_from_template",
     "render_question",
+    "section_span",
     "slugify",
-    "template_fields",
 ]
 
 # open: no working answer, what depends on it waits. assumed: acted on, nobody confirmed.
@@ -77,10 +78,10 @@ _COMMENT = re.compile(r"<!--.*?-->", re.S)
 # The file in a ledger folder that shows what its records look like. It is not a record.
 TEMPLATE_FILE = "_template.md"
 
-# What a template says for these is a placeholder, never a default: inherited, it would make a new
-# record claim an answer, a date it was asked or a source that nobody gave.
-_STATED_KEYS = frozenset(
-    {"id", "question", "status", "working_answer", "raised", "asked", "superseded_by", "valid_until", "source"}
+# The keys that say something about one question: a template's text for them is a placeholder.
+_PER_QUESTION_KEYS = frozenset(
+    ("id", "question", "status", "working_answer", "matters_for", "raised", "asked", "superseded_by")
+    + ("valid_until", "related", "source")
 )
 _ASK_NAMES = ("ask", "asked_of")  # two names for whom to ask; a record uses its template's
 
@@ -153,8 +154,8 @@ class Question:
 
     def section(self, name: str) -> str:
         """The text under ``## <name>``, without its heading or HTML comments."""
-        m = re.search(rf"^## {re.escape(name)}\s*$(.*?)(?=^## |\Z)", self.body, re.M | re.S)
-        return _COMMENT.sub("", m.group(1)).strip() if m else ""
+        span = section_span(self.body, name)
+        return _COMMENT.sub("", self.body[slice(*span)]).strip() if span else ""
 
     def text(self) -> str:
         """What a search sees: the question, its working answer, its answers and basis."""
@@ -223,7 +224,7 @@ def render_question(
     >>> parse_question(text).question
     'Is the shop open on Sundays?'
     """
-    front = _front_lines({k: meta[k] for k in sorted(meta, key=_key_rank)})
+    front = front_lines({k: meta[k] for k in sorted(meta, key=_key_rank)})
     lines = "\n".join(a.line() for a in answers)
     out = f"---\n{front}\n---\n\n## Basis\n\n{basis.strip()}\n\n## Answers\n\n{lines}\n"
     if extra_sections.strip():
@@ -231,48 +232,37 @@ def render_question(
     return out
 
 
-def _section_span(body: str, name: str) -> tuple[int, int] | None:
-    """Where the text under ``## <name>`` starts and ends in ``body``, or ``None``."""
-    m = re.search(rf"^## {re.escape(name)}[ \t]*$", body, re.M)
-    if not m:
-        return None
-    following = re.search(r"^## ", body[m.end() :], re.M)
-    return m.end(), m.end() + following.start() if following else len(body)
+def _sections(body: str) -> list[tuple[str, int, int, int]]:
+    """Each ``## `` section: its title, where its heading starts, and where its text starts and ends.
 
-
-def _with_section(body: str, name: str, text: str) -> str:
-    """``body`` with ``text`` under ``## <name>``; a missing section is added before the others."""
-    span = _section_span(body, name)
-    text = f"\n\n{text.strip()}\n\n" if text.strip() else "\n\n"
-    if span:
-        return body[: span[0]] + text + body[span[1] :]
-    first = re.search(r"^## ", body, re.M)
-    at = first.start() if first else len(body)
-    return body[:at] + f"## {name}{text}" + body[at:]
-
-
-def template_fields(template: str) -> dict[str, str]:
-    """The front-matter keys of a ledger's template with their values, YAML comments left out.
-
-    >>> template_fields("---\\nid: q-000\\n# who decides\\nweight: low   # or high\\n---\\n")
-    {'id': 'q-000', 'weight': 'low'}
+    A line inside a comment is not a heading.
     """
-    m = _FRONT.match(template)
-    if not m:
-        raise ValueError(f"{TEMPLATE_FILE}: no front matter")
-    lines = [line for line in m.group(1).splitlines() if not line.lstrip().startswith("#")]
-    return {k: re.sub(r"(^|\s+)#\s.*$", "", v) for k, v in _parse_front("\n".join(lines)).items()}
+    visible = _COMMENT.sub(lambda m: " " * len(m[0]), body)
+    heads = list(re.finditer(r"^## (.*)$", visible, re.M))
+    ends = [m.start() for m in heads[1:]] + [len(body)]
+    return [(m[1].strip(), m.start(), m.end(), end) for m, end in zip(heads, ends, strict=False)]
 
 
-def render_from_template(template: str, meta: Mapping[str, str], *, basis: str = "") -> str:
-    """The text of a new question file shaped like ``template``: its keys, in its order, and its sections.
+def section_span(body: str, name: str) -> tuple[int, int] | None:
+    """Where the text under ``## <name>`` starts and ends in ``body``, or ``None``.
 
-    ``meta`` fills the template's keys, and its other keys follow them. A key ``meta`` lacks keeps
-    the template's value, except those that state something about the question itself (its status,
-    its working answer, when it was asked): those are written empty. ``ask`` and ``asked_of`` are
-    one key, under the template's name. The ``## Answers`` section keeps only its comments.
+    >>> body = "## Basis\\nWhy.\\n## Answers\\n"
+    >>> body[slice(*section_span(body, "Basis"))]
+    '\\nWhy.\\n'
+    """
+    return next(((start, end) for title, _, start, end in _sections(body) if title == name), None)
 
-    >>> print(render_from_template('''---
+
+@dataclass(frozen=True)
+class Template:
+    """A ledger's ``_template.md``: the front-matter keys and the sections its records have.
+
+    Its text is placeholder prose, which must not be recorded as if it were true. So its sections
+    keep only their headings and comments, and the keys that say something about one question
+    (its working answer, when it was asked, what it matters for) keep no value. Any other key's
+    value is the default for new records. The front matter is flat, as a record's is.
+
+    >>> t = Template.parse('''---
     ... id: q-000
     ... question: One sentence
     ... status: assumed
@@ -286,7 +276,8 @@ def render_from_template(template: str, meta: Mapping[str, str], *, basis: str =
     ... <!-- one line per answer -->
     ...
     ... ## Checks
-    ... ''', {"id": "q-004", "question": "Is rye in stock?", "status": "open", "asked_of": "ada"}))
+    ... ''')
+    >>> print(t.render({"id": "q-004", "question": "Is rye in stock?", "status": "open", "asked_of": "ada"}))
     ---
     id: q-004
     question: Is rye in stock?
@@ -303,24 +294,61 @@ def render_from_template(template: str, meta: Mapping[str, str], *, basis: str =
     ## Checks
     <BLANKLINE>
     """
-    shape, body = template_fields(template), _FRONT.match(template).group(2)
-    given = dict(meta)
-    for name, other in (_ASK_NAMES, _ASK_NAMES[::-1]):
-        if name in shape and other not in shape and other in given and name not in given:
-            given[name] = given.pop(other)
-    front = {k: given.pop(k, "" if k in _STATED_KEYS else v) for k, v in shape.items()}
-    front |= {k: given[k] for k in sorted(given, key=_key_rank)}
-    if basis.strip():
-        body = _with_section(body, "Basis", basis)
-    if span := _section_span(body, "Answers"):
-        body = _with_section(body, "Answers", "\n".join(_COMMENT.findall(body[slice(*span)])))
-    return f"---\n{_front_lines(front)}\n---\n\n{body.strip()}\n"
+
+    fields: Mapping[str, str]
+    body: str
+
+    @classmethod
+    def parse(cls, text: str) -> Template:
+        """The template in ``text``. Raises ``ValueError`` when it does not open with front matter."""
+        m = _FRONT.match(text.lstrip("\ufeff \t\r\n"))
+        if not m:
+            raise ValueError(f"{TEMPLATE_FILE}: it must open with front matter between two '---' lines")
+        lines = [line for line in m[1].splitlines() if not line.lstrip().startswith("#")]
+        fields = {
+            k: "" if k in _PER_QUESTION_KEYS else _without_comment(v)
+            for k, v in _parse_front("\n".join(lines)).items()
+        }
+        parts = [m[2][: _first_heading(m[2])]]
+        for title, _, start, end in _sections(m[2]):
+            parts += [f"## {title}", *_COMMENT.findall(m[2][start:end])]
+        return cls(fields=fields, body="\n\n".join(p.strip() for p in parts if p.strip()))
+
+    def render(self, meta: Mapping[str, str], *, basis: str = "") -> str:
+        """The text of a new record: the template's keys, in its order and filled by ``meta``, then the rest.
+
+        ``ask`` and ``asked_of`` are one key, written under the template's name.
+        """
+        given = dict(meta)
+        asks = [k for k in self.fields if k in _ASK_NAMES]
+        asked = [given.pop(k) for k in _ASK_NAMES if k in given] if asks else []
+        if asked:
+            given |= dict.fromkeys(asks, asked[0])
+        front = {k: given.pop(k, v) for k, v in self.fields.items()}
+        front |= {k: given[k] for k in sorted(given, key=_key_rank)}
+        body = self.body
+        if basis.strip():
+            if not section_span(body, "Basis"):
+                at = _first_heading(body)
+                body = f"{body[:at].rstrip()}\n\n## Basis\n\n{body[at:]}"
+            at = section_span(body, "Basis")[0]
+            body = f"{body[:at]}\n\n{basis.strip()}{body[at:]}"
+        return f"---\n{front_lines(front)}\n---\n\n{body.strip()}\n"
+
+
+def _first_heading(body: str) -> int:
+    return min((at for _, at, _, _ in _sections(body)), default=len(body))
+
+
+def _without_comment(value: str) -> str:
+    """A template's value without the ``# note`` or ``<!-- note -->`` after it."""
+    return value if value[:1] in ("'", '"') else re.sub(r"(^|\s+)#\s.*$", "", _COMMENT.sub("", value)).strip()
 
 
 def _key_rank(key: str) -> int:
     return KEY_ORDER.index(key) if key in KEY_ORDER else len(KEY_ORDER)
 
 
-def _front_lines(meta: Mapping[str, str]) -> str:
+def front_lines(meta: Mapping[str, str]) -> str:
     """``key: value`` lines, one per key: a value's line breaks become spaces."""
     return "\n".join(f"{k}: {' '.join(str(v).split())}".rstrip() for k, v in meta.items())
