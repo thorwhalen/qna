@@ -27,7 +27,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from qna.record import parse_question
+from qna.record import TEMPLATE_FILE, parse_question
 
 __all__ = ["KINDS", "Passage", "Source", "read_source", "read_sources"]
 
@@ -96,7 +96,7 @@ def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
         check=True,
     ).stdout.split("\n")
     for name in filter(None, listed):
-        if name.endswith(TEXT_SUFFIXES):
+        if name.endswith(TEXT_SUFFIXES) and Path(name).name != TEMPLATE_FILE:
             text = subprocess.run(
                 ["git", "-C", str(root), "show", f"{ref}:{name}"], capture_output=True, text=True, check=True
             ).stdout
@@ -114,7 +114,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
     if not path.is_dir():
         return
     for f in sorted(path.rglob("*")):
-        if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES):
+        if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES) or f.name == TEMPLATE_FILE:
             continue
         rel = f.relative_to(path)
         if any(part.startswith(".") for part in rel.parts) or any(rel.match(g) for g in source.exclude):

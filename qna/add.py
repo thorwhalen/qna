@@ -11,6 +11,9 @@ with ``target`` (a record id) and a verb, it updates that record:
 - ``contradicts``: append the answer; status becomes ``contradicted``;
 - ``supersedes``: append the answer; working answer replaced, status ``answered``.
 
+A new record has the shape of the ledger's ``_template.md`` when there is one: its front matter
+keys, in its order, and its sections.
+
 Every candidate needs a ``source`` (a link or an anchor): an answer nobody can re-open is not
 recorded. These are the verbs ingest's proposals use for ``target_kind: questions``.
 
@@ -33,7 +36,16 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from qna.record import STATUSES, Answer, parse_question, render_question, slugify
+from qna.record import (
+    STATUSES,
+    TEMPLATE_FILE,
+    Answer,
+    parse_question,
+    render_from_template,
+    render_question,
+    slugify,
+    template_fields,
+)
 
 __all__ = ["VERBS", "add"]
 
@@ -54,6 +66,8 @@ _META_KEYS = (
     "valid_until",
     "related",
 )
+# What a candidate says about its answer or about itself: never a key of the record.
+_CANDIDATE_KEYS = frozenset({"target", "verb", "gist", "who", "when", "where", "basis"})
 
 
 def _next_id(ledger: Path, *, assigned: Iterable[str] = ()) -> str:
@@ -117,6 +131,8 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
     ledger = Path(ledger).expanduser()
     out = []
     assigned: list[str] = []  # ids given earlier in this batch, so a dry run numbers them too
+    template_path = ledger / TEMPLATE_FILE
+    template = template_path.read_text() if template_path.is_file() else ""
     for c in candidates:
         if not c.get("source"):
             raise ValueError(f"candidate without a source: {dict(c)!r}")
@@ -137,9 +153,10 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
                 raise ValueError(f"status must be one of {STATUSES}")
             answers = [_answer(c)] if c.get("gist") else []
             path = ledger / f"{qid}-{slugify(c['question'])}.md"
+            text = _new_record(c, meta, answers, template=template)
             if not dry_run:
                 ledger.mkdir(parents=True, exist_ok=True)
-                path.write_text(render_question(meta, basis=c.get("basis", ""), answers=answers))
+                path.write_text(text)
             out.append({"id": qid, "action": "new", "path": str(path)})
             continue
         path = _find(ledger, c["target"])
@@ -169,6 +186,19 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
             path.write_text(new_text)
         out.append({"id": q.id, "action": verb, "path": str(path)})
     return out
+
+
+def _new_record(c: Mapping, meta: Mapping[str, str], answers: list[Answer], *, template: str) -> str:
+    """The text of a new record: shaped like the ledger's ``template`` when it has one."""
+    if not template:
+        return render_question(meta, basis=c.get("basis", ""), answers=answers)
+    # The template may have keys of its own; the candidate can fill those by name too.
+    own = template_fields(template).keys() - _CANDIDATE_KEYS
+    meta = {k: str(c[k]) for k in own if c.get(k)} | dict(meta)
+    text = render_from_template(template, meta, basis=c.get("basis", ""))
+    for a in answers:
+        text = _with_answer(text, parse_question(text).meta, a)
+    return text
 
 
 def _with_answer(text: str, meta: Mapping[str, str], a: Answer) -> str:

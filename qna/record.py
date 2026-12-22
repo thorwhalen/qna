@@ -52,11 +52,14 @@ from dataclasses import dataclass, field
 
 __all__ = [
     "STATUSES",
+    "TEMPLATE_FILE",
     "Answer",
     "Question",
     "parse_question",
+    "render_from_template",
     "render_question",
     "slugify",
+    "template_fields",
 ]
 
 # open: no working answer, what depends on it waits. assumed: acted on, nobody confirmed.
@@ -70,6 +73,16 @@ _ANSWER = re.compile(
     r"(?:\[(?P<where>[^\]]*)\]\((?P<link>[^)]*)\)\s*:?\s*)?(?P<gist>.*)$"
 )
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+# The file in a ledger folder that shows what its records look like. It is not a record.
+TEMPLATE_FILE = "_template.md"
+
+# What a template says for these is a placeholder, never a default: inherited, it would make a new
+# record claim an answer, a date it was asked or a source that nobody gave.
+_STATED_KEYS = frozenset(
+    {"id", "question", "status", "working_answer", "raised", "asked", "superseded_by", "valid_until", "source"}
+)
+_ASK_NAMES = ("ask", "asked_of")  # two names for whom to ask; a record uses its template's
 
 # Keys written first, in this order; any other key keeps its place after them.
 KEY_ORDER = (
@@ -210,10 +223,104 @@ def render_question(
     >>> parse_question(text).question
     'Is the shop open on Sundays?'
     """
-    keys = [k for k in KEY_ORDER if k in meta] + [k for k in meta if k not in KEY_ORDER]
-    front = "\n".join(f"{k}: {' '.join(str(meta[k]).split())}" for k in keys)
+    front = _front_lines({k: meta[k] for k in sorted(meta, key=_key_rank)})
     lines = "\n".join(a.line() for a in answers)
     out = f"---\n{front}\n---\n\n## Basis\n\n{basis.strip()}\n\n## Answers\n\n{lines}\n"
     if extra_sections.strip():
         out += "\n" + extra_sections.strip() + "\n"
     return out
+
+
+def _section_span(body: str, name: str) -> tuple[int, int] | None:
+    """Where the text under ``## <name>`` starts and ends in ``body``, or ``None``."""
+    m = re.search(rf"^## {re.escape(name)}[ \t]*$", body, re.M)
+    if not m:
+        return None
+    following = re.search(r"^## ", body[m.end() :], re.M)
+    return m.end(), m.end() + following.start() if following else len(body)
+
+
+def _with_section(body: str, name: str, text: str) -> str:
+    """``body`` with ``text`` under ``## <name>``; a missing section is added before the others."""
+    span = _section_span(body, name)
+    text = f"\n\n{text.strip()}\n\n" if text.strip() else "\n\n"
+    if span:
+        return body[: span[0]] + text + body[span[1] :]
+    first = re.search(r"^## ", body, re.M)
+    at = first.start() if first else len(body)
+    return body[:at] + f"## {name}{text}" + body[at:]
+
+
+def template_fields(template: str) -> dict[str, str]:
+    """The front-matter keys of a ledger's template with their values, YAML comments left out.
+
+    >>> template_fields("---\\nid: q-000\\n# who decides\\nweight: low   # or high\\n---\\n")
+    {'id': 'q-000', 'weight': 'low'}
+    """
+    m = _FRONT.match(template)
+    if not m:
+        raise ValueError(f"{TEMPLATE_FILE}: no front matter")
+    lines = [line for line in m.group(1).splitlines() if not line.lstrip().startswith("#")]
+    return {k: re.sub(r"(^|\s+)#\s.*$", "", v) for k, v in _parse_front("\n".join(lines)).items()}
+
+
+def render_from_template(template: str, meta: Mapping[str, str], *, basis: str = "") -> str:
+    """The text of a new question file shaped like ``template``: its keys, in its order, and its sections.
+
+    ``meta`` fills the template's keys, and its other keys follow them. A key ``meta`` lacks keeps
+    the template's value, except those that state something about the question itself (its status,
+    its working answer, when it was asked): those are written empty. ``ask`` and ``asked_of`` are
+    one key, under the template's name. The ``## Answers`` section keeps only its comments.
+
+    >>> print(render_from_template('''---
+    ... id: q-000
+    ... question: One sentence
+    ... status: assumed
+    ... working_answer: Our best guess
+    ... weight: medium   # low, medium or high
+    ... ask: lena
+    ... ---
+    ...
+    ... ## Answers
+    ...
+    ... <!-- one line per answer -->
+    ...
+    ... ## Checks
+    ... ''', {"id": "q-004", "question": "Is rye in stock?", "status": "open", "asked_of": "ada"}))
+    ---
+    id: q-004
+    question: Is rye in stock?
+    status: open
+    working_answer:
+    weight: medium
+    ask: ada
+    ---
+    <BLANKLINE>
+    ## Answers
+    <BLANKLINE>
+    <!-- one line per answer -->
+    <BLANKLINE>
+    ## Checks
+    <BLANKLINE>
+    """
+    shape, body = template_fields(template), _FRONT.match(template).group(2)
+    given = dict(meta)
+    for name, other in (_ASK_NAMES, _ASK_NAMES[::-1]):
+        if name in shape and other not in shape and other in given and name not in given:
+            given[name] = given.pop(other)
+    front = {k: given.pop(k, "" if k in _STATED_KEYS else v) for k, v in shape.items()}
+    front |= {k: given[k] for k in sorted(given, key=_key_rank)}
+    if basis.strip():
+        body = _with_section(body, "Basis", basis)
+    if span := _section_span(body, "Answers"):
+        body = _with_section(body, "Answers", "\n".join(_COMMENT.findall(body[slice(*span)])))
+    return f"---\n{_front_lines(front)}\n---\n\n{body.strip()}\n"
+
+
+def _key_rank(key: str) -> int:
+    return KEY_ORDER.index(key) if key in KEY_ORDER else len(KEY_ORDER)
+
+
+def _front_lines(meta: Mapping[str, str]) -> str:
+    """``key: value`` lines, one per key: a value's line breaks become spaces."""
+    return "\n".join(f"{k}: {' '.join(str(v).split())}".rstrip() for k, v in meta.items())

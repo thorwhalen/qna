@@ -35,6 +35,10 @@ Statuses: `open` (no working answer: what depends on it waits), `assumed` (acted
 
 Answers are lines, newest last, never edited: a later answer supersedes an earlier one by being later. This keeps both the time it was true and the time we learned it.
 
+### The ledger's template
+
+A ledger folder may hold a `_template.md`: a record with placeholder text. `qna add` then gives new records its shape: its front-matter keys in its order, and its sections. A key the candidate does not carry keeps the template's text (`weight: medium`), except the keys that state something about the question (`status`, `working_answer`, `asked`, `superseded_by`, `valid_until`): a new record starts `open`, and the others stay empty. `ask` and `asked_of` are the same key, written under the template's name. `qna check` and `qna list` never read the template as a record.
+
 ## A scope
 
 `~/.config/qna/scopes/<name>.toml` (private: it names private paths):

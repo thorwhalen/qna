@@ -300,3 +300,114 @@ def test_answers_gives_a_first_working_answer_only_to_an_open_record(tmp_path):
         ledger=ledger)
     q = parse_question(next(ledger.glob("q-001-*.md")).read_text())
     assert q.status == "retired" and q.working_answer == "" and len(q.answers) == 1
+
+
+TEMPLATE = """
+    ---
+    id: q-000
+    question: The question, in one sentence
+    status: assumed
+    working_answer: Our best guess, in one sentence
+    team: bakery   # or front of house
+    weight: medium
+    ask: lena
+    matters_for: What changes with the answer
+    raised: YYYY-MM-DD, by whom
+    asked: 2025-01-01, https://example.org/placeholder
+    ---
+
+    ## Basis
+
+    Why the working answer holds.
+
+    ## Answers
+
+    <!-- one line per answer -->
+
+    - 2025-01-01 · someone · an example line
+
+    ## Checks
+
+    <!-- one line per check -->
+    """
+
+
+@pytest.fixture
+def templated(tmp_path):
+    ledger = tmp_path / "q"
+    _write(ledger / "_template.md", TEMPLATE)
+    return ledger
+
+
+def _headings(text):
+    return [line for line in text.splitlines() if line.startswith("## ")]
+
+
+def test_a_new_record_has_the_shape_of_the_ledgers_template(templated):
+    [r] = add([{"question": "Is rye in stock?", "ask": "ada", "matters_for": "The Saturday order",
+                "basis": "The last delivery note.", "source": "n.md#L1"}], ledger=templated)
+    text = Path(r["path"]).read_text()
+    q = parse_question(text)
+    assert list(q.meta) == ["id", "question", "status", "working_answer", "team", "weight", "ask",
+                            "matters_for", "raised", "asked"]
+    assert (q.meta["ask"], q.meta["matters_for"]) == ("ada", "The Saturday order")
+    assert (q.meta["team"], q.meta["weight"]) == ("bakery", "medium")
+    assert q.meta["raised"].endswith("from n.md#L1")
+    assert _headings(text) == ["## Basis", "## Answers", "## Checks"]
+    assert q.section("Basis") == "The last delivery note."
+    assert "<!-- one line per answer -->" in text and "<!-- one line per check -->" in text
+
+
+def test_a_templates_placeholders_never_state_an_answer(templated):
+    [r] = add([{"question": "Is rye in stock?", "source": "n.md#L1"}], ledger=templated)
+    q = parse_question(Path(r["path"]).read_text())
+    assert (q.status, q.working_answer, q.meta["asked"], q.answers) == ("open", "", "", [])
+    add([{"target": r["id"], "gist": "yes", "who": "ada", "source": "https://x.org/1"}], ledger=templated)
+    q = parse_question(Path(r["path"]).read_text())
+    assert (q.status, q.working_answer, len(q.answers)) == ("answered", "yes", 1)
+
+
+def test_ask_and_asked_of_are_written_under_the_templates_name(templated):
+    [r] = add([{"question": "One?", "asked_of": "ada", "source": "n.md#L1"}], ledger=templated)
+    meta = parse_question(Path(r["path"]).read_text()).meta
+    assert meta["ask"] == "ada" and "asked_of" not in meta
+    template = templated / "_template.md"
+    template.write_text(template.read_text().replace("ask: lena", "asked_of: lena"))
+    [r] = add([{"question": "Two?", "ask": "ada", "source": "n.md#L1"}], ledger=templated)
+    meta = parse_question(Path(r["path"]).read_text()).meta
+    assert meta["asked_of"] == "ada" and "ask" not in meta
+
+
+def test_a_templated_record_takes_an_answer_the_templates_own_keys_and_other_keys(templated):
+    [r] = add([{"question": "Is rye in stock?", "gist": "yes", "who": "ada", "team": "shop", "kind": "explicit",
+                "unknown": "dropped", "status": "answered", "source": "https://x.org/1"}], ledger=templated)
+    text = Path(r["path"]).read_text()
+    q = parse_question(text)
+    assert [a.gist for a in q.answers] == ["yes"] and _headings(text)[-1] == "## Checks"
+    assert q.meta["team"] == "shop" and list(q.meta)[-1] == "kind" and "unknown" not in q.meta
+    assert text.index("one line per answer") < text.index("· ada ·") < text.index("## Checks")
+
+
+def test_a_template_without_basis_or_answers_gets_them_when_the_candidate_has_them(tmp_path):
+    ledger = tmp_path / "q"
+    _write(ledger / "_template.md", "---\nquestion: One sentence\n---\n\n## Checks\n")
+    [r] = add([{"question": "Rye?", "gist": "yes", "basis": "Seen it.", "source": "https://x.org/1"}],
+              ledger=ledger)
+    text = Path(r["path"]).read_text()
+    q = parse_question(text)
+    assert _headings(text) == ["## Basis", "## Checks", "## Answers"]
+    assert q.id == "q-001" and q.section("Basis") == "Seen it." and len(q.answers) == 1
+
+
+def test_a_template_with_no_front_matter_is_refused_by_name_and_writes_nothing(tmp_path):
+    ledger = tmp_path / "q"
+    _write(ledger / "_template.md", "# Just prose\n")
+    with pytest.raises(ValueError, match="_template.md"):
+        add([{"question": "Rye?", "source": "n.md#L1"}], ledger=ledger)
+    assert [f.name for f in ledger.iterdir()] == ["_template.md"]
+
+
+def test_the_template_is_not_read_as_a_record(project):
+    _write(project / "questions" / "_template.md", TEMPLATE)
+    passages = list(read_sources(load_scope("demo").sources))
+    assert passages and not any("_template.md" in p.anchor for p in passages)
