@@ -29,7 +29,7 @@ asked: 2025-03-04, https://example.org/threads/17
 - 2025-03-05 · lena · [email](https://example.org/mail/88): Tuesday mornings, before 9.
 ```
 
-Statuses: `open`, `assumed`, `answered`, `checked`, `contradicted`, `superseded`, `retired`. Record answers with `qna add <scope> answers.json` (JSON in, JSON out; verbs `new`, `answers`, `confirms`, `contradicts`, `supersedes`). Every answer needs a source.
+Statuses: `open`, `assumed`, `answered`, `checked`, `contradicted`, `superseded`, `retired`. Record answers with `qna add <scope> answers.json` (JSON in, JSON out; verbs `new`, `answers`, `confirms`, `contradicts`, `supersedes`). Every answer needs a source. New records take the shape of the ledger's `_template.md` when it has one.
 
 ## Scopes
 

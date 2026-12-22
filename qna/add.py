@@ -11,6 +11,9 @@ with ``target`` (a record id) and a verb, it updates that record:
 - ``contradicts``: append the answer; status becomes ``contradicted``;
 - ``supersedes``: append the answer; working answer replaced, status ``answered``.
 
+A new record has the shape of the ledger's ``_template.md`` when there is one: its front matter
+keys, in its order, and its sections.
+
 Every candidate needs a ``source`` (a link or an anchor): an answer nobody can re-open is not
 recorded. These are the verbs ingest's proposals use for ``target_kind: questions``.
 
@@ -33,7 +36,17 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from qna.record import STATUSES, Answer, parse_question, render_question, slugify
+from qna.record import (
+    STATUSES,
+    TEMPLATE_FILE,
+    Answer,
+    Template,
+    front_lines,
+    parse_question,
+    render_question,
+    section_span,
+    slugify,
+)
 
 __all__ = ["VERBS", "add"]
 
@@ -54,6 +67,8 @@ _META_KEYS = (
     "valid_until",
     "related",
 )
+# What a candidate says about its answer or about itself: never a key of the record.
+_CANDIDATE_KEYS = frozenset({"target", "verb", "gist", "who", "when", "where", "basis"})
 
 
 def _next_id(ledger: Path, *, assigned: Iterable[str] = ()) -> str:
@@ -101,6 +116,10 @@ def _find(ledger: Path, qid: str) -> Path:
     return found[0]
 
 
+def _verb(c: Mapping) -> str:
+    return c.get("verb") or ("new" if not c.get("target") else "answers")
+
+
 def _answer(c: Mapping) -> Answer:
     link, note, prose = _split_source(str(c["source"]))
     return Answer(
@@ -117,10 +136,15 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
     ledger = Path(ledger).expanduser()
     out = []
     assigned: list[str] = []  # ids given earlier in this batch, so a dry run numbers them too
+    candidates = list(candidates)
+    template_path = ledger / TEMPLATE_FILE
+    template = None  # parsed before anything is written, so a broken one stops the whole batch
+    if any(_verb(c) == "new" for c in candidates) and template_path.is_file():
+        template = Template.parse(template_path.read_text())
     for c in candidates:
         if not c.get("source"):
             raise ValueError(f"candidate without a source: {dict(c)!r}")
-        verb = c.get("verb") or ("new" if not c.get("target") else "answers")
+        verb = _verb(c)
         if verb not in VERBS:
             raise ValueError(f"verb must be one of {VERBS}, not {verb!r}")
         if verb == "new":
@@ -137,9 +161,10 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
                 raise ValueError(f"status must be one of {STATUSES}")
             answers = [_answer(c)] if c.get("gist") else []
             path = ledger / f"{qid}-{slugify(c['question'])}.md"
+            text = _new_record(c, meta, answers, template=template)
             if not dry_run:
                 ledger.mkdir(parents=True, exist_ok=True)
-                path.write_text(render_question(meta, basis=c.get("basis", ""), answers=answers))
+                path.write_text(text)
             out.append({"id": qid, "action": "new", "path": str(path)})
             continue
         path = _find(ledger, c["target"])
@@ -171,25 +196,34 @@ def add(candidates: Iterable[Mapping], *, ledger: str | Path, dry_run: bool = Fa
     return out
 
 
+def _new_record(
+    c: Mapping, meta: Mapping[str, str], answers: list[Answer], *, template: Template | None
+) -> str:
+    """The text of a new record: shaped like the ledger's ``template`` when it has one."""
+    if template is None:
+        return render_question(meta, basis=c.get("basis", ""), answers=answers)
+    # The candidate can fill the template's own keys too. Any value it gives counts, even false or
+    # empty: here a key left out has a default to fall back on.
+    names = (template.fields.keys() | {"ask", "asked_of"}) - _CANDIDATE_KEYS
+    given = {k: _front_value(c[k]) for k in names if c.get(k) is not None}
+    text = template.render(given | dict(meta), basis=c.get("basis", ""))
+    for a in answers:
+        text = _with_answer(text, parse_question(text).meta, a)
+    return text
+
+
+def _front_value(value) -> str:
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
 def _with_answer(text: str, meta: Mapping[str, str], a: Answer) -> str:
     """The file's text with its front matter replaced and ``a`` appended under ``## Answers``."""
-    front_end = text.index("\n---", 3) + len("\n---")
-    body = text[front_end:]
-    keys = list(meta)
-    front = "---\n" + "\n".join(f"{k}: {' '.join(str(meta[k]).split())}" for k in keys) + "\n---"
-    m = re.search(r"^## Answers\s*$", body, re.M)
-    if not m:
-        body = body.rstrip() + "\n\n## Answers\n\n" + a.line() + "\n"
+    body = text[text.index("\n---", 3) + len("\n---") :]
+    span = section_span(body, "Answers")
+    if not span:
+        body = f"{body.rstrip()}\n\n## Answers\n\n{a.line()}\n"
     else:
-        nxt = re.search(r"^## ", body[m.end() :], re.M)
-        cut = m.end() + (nxt.start() if nxt else len(body) - m.end())
-        section = body[m.end() : cut].rstrip()
-        body = (
-            body[: m.end()]
-            + section
-            + ("\n" if section else "\n\n")
-            + a.line()
-            + "\n\n"
-            + body[cut:].lstrip()
-        )
-    return front + body.rstrip() + "\n"
+        section = body[slice(*span)].rstrip()
+        gap = "\n" if section else "\n\n"
+        body = body[: span[0]] + section + gap + a.line() + "\n\n" + body[span[1] :].lstrip()
+    return f"---\n{front_lines(meta)}\n---{body.rstrip()}\n"
