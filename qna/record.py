@@ -74,14 +74,15 @@ _ANSWER = re.compile(
     r"(?:\[(?P<where>[^\]]*)\]\((?P<link>[^)]*)\)\s*:?\s*)?(?P<gist>.*)$"
 )
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
+_COMMENT_LINES = re.compile(r"^[ \t]*<!--.*?-->", re.S | re.M)
 
 # The file in a ledger folder that shows what its records look like. It is not a record.
 TEMPLATE_FILE = "_template.md"
 
 # The keys that say something about one question: a template's text for them is a placeholder.
 _PER_QUESTION_KEYS = frozenset(
-    ("id", "question", "status", "working_answer", "matters_for", "raised", "asked", "superseded_by")
-    + ("valid_until", "related", "source")
+    ("id", "question", "status", "working_answer", "confidence", "matters_for", "raised", "asked")
+    + ("superseded_by", "valid_until", "related", "source")
 )
 _ASK_NAMES = ("ask", "asked_of")  # two names for whom to ask; a record uses its template's
 
@@ -235,12 +236,14 @@ def render_question(
 def _sections(body: str) -> list[tuple[str, int, int, int]]:
     """Each ``## `` section: its title, where its heading starts, and where its text starts and ends.
 
-    A line inside a comment is not a heading.
+    A line inside a comment is not a heading. Only a comment that opens a line counts: a stray
+    ``<!--`` in someone's prose hides nothing.
     """
-    visible = _COMMENT.sub(lambda m: " " * len(m[0]), body)
+    visible = _COMMENT_LINES.sub(lambda m: " " * len(m[0]), body)
     heads = list(re.finditer(r"^## (.*)$", visible, re.M))
     ends = [m.start() for m in heads[1:]] + [len(body)]
-    return [(m[1].strip(), m.start(), m.end(), end) for m, end in zip(heads, ends, strict=False)]
+    titles = [_COMMENT.sub("", m[1]).strip() for m in heads]
+    return [(t, m.start(), m.end(), end) for t, m, end in zip(titles, heads, ends, strict=False)]
 
 
 def section_span(body: str, name: str) -> tuple[int, int] | None:
@@ -257,8 +260,8 @@ def section_span(body: str, name: str) -> tuple[int, int] | None:
 class Template:
     """A ledger's ``_template.md``: the front-matter keys and the sections its records have.
 
-    Its text is placeholder prose, which must not be recorded as if it were true. So its sections
-    keep only their headings and comments, and the keys that say something about one question
+    Its text is placeholder prose, which must not be recorded as if it were true. So its body
+    keeps only the ``## `` headings and the comments, and the keys that say something about one question
     (its working answer, when it was asked, what it matters for) keep no value. Any other key's
     value is the default for new records. The front matter is flat, as a record's is.
 
@@ -309,10 +312,10 @@ class Template:
             k: "" if k in _PER_QUESTION_KEYS else _without_comment(v)
             for k, v in _parse_front("\n".join(lines)).items()
         }
-        parts = [m[2][: _first_heading(m[2])]]
-        for title, _, start, end in _sections(m[2]):
-            parts += [f"## {title}", *_COMMENT.findall(m[2][start:end])]
-        return cls(fields=fields, body="\n\n".join(p.strip() for p in parts if p.strip()))
+        parts = _COMMENT.findall(m[2][: _first_heading(m[2])])
+        for title, at, _, end in _sections(m[2]):
+            parts += [f"## {title}", *_COMMENT.findall(m[2][at:end])]
+        return cls(fields=fields, body="\n\n".join(parts))
 
     def render(self, meta: Mapping[str, str], *, basis: str = "") -> str:
         """The text of a new record: the template's keys, in its order and filled by ``meta``, then the rest.
@@ -323,7 +326,7 @@ class Template:
         asks = [k for k in self.fields if k in _ASK_NAMES]
         asked = [given.pop(k) for k in _ASK_NAMES if k in given] if asks else []
         if asked:
-            given |= dict.fromkeys(asks, asked[0])
+            given |= dict.fromkeys(asks, next(filter(None, asked), ""))
         front = {k: given.pop(k, v) for k, v in self.fields.items()}
         front |= {k: given[k] for k in sorted(given, key=_key_rank)}
         body = self.body
@@ -342,7 +345,8 @@ def _first_heading(body: str) -> int:
 
 def _without_comment(value: str) -> str:
     """A template's value without the ``# note`` or ``<!-- note -->`` after it."""
-    return value if value[:1] in ("'", '"') else re.sub(r"(^|\s+)#\s.*$", "", _COMMENT.sub("", value)).strip()
+    quoted = re.match(r"""(?:"[^"]*"|'[^']*')(?=\s|$)""", value)
+    return quoted[0] if quoted else re.sub(r"(^|\s+)#\s.*$", "", _COMMENT.sub("", value)).strip()
 
 
 def _key_rank(key: str) -> int:

@@ -427,6 +427,8 @@ def test_the_two_names_for_whom_to_ask_never_disagree(templated):
     [r] = add([{"question": "One?", "ask": "ada", "asked_of": "bram", "source": "n.md#L1"}], ledger=templated)
     meta = parse_question(Path(r["path"]).read_text()).meta
     assert meta["ask"] == "ada" and "asked_of" not in meta
+    [r] = add([{"question": "None?", "ask": "", "asked_of": "ada", "source": "n.md#L1"}], ledger=templated)
+    assert parse_question(Path(r["path"]).read_text()).meta["ask"] == "ada"
     template = templated / "_template.md"
     template.write_text(template.read_text().replace("ask: lena", "ask: lena\nasked_of: lena"))
     [r] = add([{"question": "Two?", "asked_of": "ada", "source": "n.md#L1"}], ledger=templated)
@@ -468,6 +470,46 @@ def test_a_template_of_bare_prose_still_takes_a_basis(tmp_path):
     _write(ledger / "_template.md", "\n---\nquestion: One\n---\nSome prose")
     [r] = add([{"question": "Rye?", "basis": "Seen it.", "source": "n.md#L1"}], ledger=ledger)
     assert parse_question(Path(r["path"]).read_text()).section("Basis") == "Seen it."
+
+
+def test_prose_above_the_sections_and_a_comment_on_a_heading(tmp_path):
+    ledger = tmp_path / "q"
+    _write(ledger / "_template.md", """
+        ---
+        question: One
+        team: "front # back"   # who bakes
+        confidence: high
+        ---
+
+        # Copy this file and fill it in
+
+        Example answer: Tuesdays.
+
+        <!-- one file per question -->
+
+        ## Answers <!-- newest last -->
+
+        - 2025-01-01 · someone · an example line
+        """)
+    [r] = add([{"question": "Rye?", "gist": "yes", "who": "ada", "source": "https://x.org/1"}], ledger=ledger)
+    text = Path(r["path"]).read_text()
+    q = parse_question(text)
+    assert "Copy this file" not in text and "Tuesdays" not in text
+    assert "<!-- one file per question -->" in text and "<!-- newest last -->" in text
+    assert [a.gist for a in q.answers] == ["yes"]
+    assert q.meta["team"] == '"front # back"' and q.meta["confidence"] == ""
+
+
+def test_a_stray_comment_mark_in_prose_hides_no_section(templated):
+    [r] = add([{"question": "One?", "basis": "The page has a stray `<!--` in its header.", "gist": "yes",
+                "who": "ada", "source": "https://x.org/1"}], ledger=templated)
+    add([{"target": r["id"], "gist": "it opens with <!-- and never closes", "who": "bram",
+          "source": "https://x.org/2"}], ledger=templated)
+    add([{"target": r["id"], "gist": "later", "who": "ada", "source": "https://x.org/3"}], ledger=templated)
+    text = Path(r["path"]).read_text()
+    gists = [a.gist for a in parse_question(text).answers]
+    assert gists == ["yes", "it opens with <!-- and never closes", "later"]
+    assert text.index("later") < text.index("## Checks")
 
 
 def test_the_template_is_not_read_as_a_record(project):

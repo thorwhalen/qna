@@ -37,7 +37,7 @@ Answers are lines, newest last, never edited: a later answer supersedes an earli
 
 ### The ledger's template
 
-A ledger folder may hold a `_template.md`: a record with placeholder text. `qna add` then gives new records its shape: its front-matter keys in its order, and its sections with their comments. The value of a key such as `weight: medium` is the default for new records. Placeholder prose is never copied, since it would read (and be found) as if it were true: the sections start empty, and so do the keys about one question (`working_answer`, `matters_for`, `asked`, `superseded_by`, `valid_until`, `related`). A new record starts `open`. `ask` and `asked_of` are the same key, written under the template's name. No lookup reads a file named `_template.md`, in any source.
+A ledger folder may hold a `_template.md`: a record with placeholder text. `qna add` then gives new records its shape: its front-matter keys in its order, and its `## ` sections with their comments (instructions go in a comment; any other text stays in the template). The value of a key such as `weight: medium` is the default for new records. Placeholder prose is never copied, since it would read (and be found) as if it were true: the sections start empty, and so do the keys about one question (`working_answer`, `confidence`, `matters_for`, `asked`, `superseded_by`, `valid_until`, `related`). A new record starts `open`. `ask` and `asked_of` are the same key, written under the template's name. No lookup reads a file named `_template.md`, in any source.
 
 ## A scope
 
