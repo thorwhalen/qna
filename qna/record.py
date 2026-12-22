@@ -74,7 +74,7 @@ _ANSWER = re.compile(
     r"(?:\[(?P<where>[^\]]*)\]\((?P<link>[^)]*)\)\s*:?\s*)?(?P<gist>.*)$"
 )
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
-_COMMENT_LINES = re.compile(r"^[ \t]*<!--.*?-->", re.S | re.M)
+_COMMENT_LINES = re.compile(r"^(## [^\n]*?|[ \t]*)<!--.*?-->", re.S | re.M)
 
 # The file in a ledger folder that shows what its records look like. It is not a record.
 TEMPLATE_FILE = "_template.md"
@@ -236,14 +236,13 @@ def render_question(
 def _sections(body: str) -> list[tuple[str, int, int, int]]:
     """Each ``## `` section: its title, where its heading starts, and where its text starts and ends.
 
-    A line inside a comment is not a heading. Only a comment that opens a line counts: a stray
-    ``<!--`` in someone's prose hides nothing.
+    A line inside a comment is not a heading. Only a comment that opens a line, or on a
+    heading, counts: a stray ``<!--`` in someone's prose hides nothing.
     """
-    visible = _COMMENT_LINES.sub(lambda m: " " * len(m[0]), body)
+    visible = _COMMENT_LINES.sub(lambda m: m[1] + " " * (len(m[0]) - len(m[1])), body)
     heads = list(re.finditer(r"^## (.*)$", visible, re.M))
     ends = [m.start() for m in heads[1:]] + [len(body)]
-    titles = [_COMMENT.sub("", m[1]).strip() for m in heads]
-    return [(t, m.start(), m.end(), end) for t, m, end in zip(titles, heads, ends, strict=False)]
+    return [(m[1].strip(), m.start(), m.end(), end) for m, end in zip(heads, ends, strict=False)]
 
 
 def section_span(body: str, name: str) -> tuple[int, int] | None:
@@ -334,8 +333,8 @@ class Template:
             if not section_span(body, "Basis"):
                 at = _first_heading(body)
                 body = f"{body[:at].rstrip()}\n\n## Basis\n\n{body[at:]}"
-            at = section_span(body, "Basis")[0]
-            body = f"{body[:at]}\n\n{basis.strip()}{body[at:]}"
+            at = section_span(body, "Basis")[1]  # after the section's comments
+            body = f"{body[:at].rstrip()}\n\n{basis.strip()}\n\n{body[at:]}"
         return f"---\n{front_lines(front)}\n---\n\n{body.strip()}\n"
 
 
@@ -345,8 +344,10 @@ def _first_heading(body: str) -> int:
 
 def _without_comment(value: str) -> str:
     """A template's value without the ``# note`` or ``<!-- note -->`` after it."""
-    quoted = re.match(r"""(?:"[^"]*"|'[^']*')(?=\s|$)""", value)
-    return quoted[0] if quoted else re.sub(r"(^|\s+)#\s.*$", "", _COMMENT.sub("", value)).strip()
+    if value[:1] in ("'", '"'):
+        quoted = re.match(r"""("(?:\\.|[^"\\])*"|'(?:''|[^'])*')\s*(?:(?<=\s)#\s.*|<!--.*)?$""", value)
+        return quoted[1] if quoted else value
+    return re.sub(r"(^|\s+)#\s.*$", "", _COMMENT.sub("", value)).strip()
 
 
 def _key_rank(key: str) -> int:

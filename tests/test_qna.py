@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from qna.record import parse_question
+from qna.record import Template, parse_question
 from qna import add, check, load_scope, parse_drafts, read_sources
 from qna.__main__ import main
 
@@ -487,7 +487,8 @@ def test_prose_above_the_sections_and_a_comment_on_a_heading(tmp_path):
 
         <!-- one file per question -->
 
-        ## Answers <!-- newest last -->
+        ## Answers <!-- one line per answer,
+        newest last -->
 
         - 2025-01-01 · someone · an example line
         """)
@@ -495,9 +496,17 @@ def test_prose_above_the_sections_and_a_comment_on_a_heading(tmp_path):
     text = Path(r["path"]).read_text()
     q = parse_question(text)
     assert "Copy this file" not in text and "Tuesdays" not in text
-    assert "<!-- one file per question -->" in text and "<!-- newest last -->" in text
+    assert "<!-- one file per question -->" in text and "newest last -->" in text
+    assert _headings(text) == ["## Answers"]
     assert [a.gist for a in q.answers] == ["yes"]
     assert q.meta["team"] == '"front # back"' and q.meta["confidence"] == ""
+
+
+def test_a_default_that_only_begins_with_a_quoted_word_is_kept_whole(tmp_path):
+    values = ['"front" or "back"', '"say \\"hi\\""', "'it''s # x'"]
+    front = "".join(f"k{i}: {v}   # note\n" for i, v in enumerate(values[1:], 1))
+    fields = Template.parse(f"---\nquestion: One\nk0: {values[0]}\n{front}---\n").fields
+    assert [fields[f"k{i}"] for i in range(3)] == values
 
 
 def test_a_stray_comment_mark_in_prose_hides_no_section(templated):
@@ -507,6 +516,7 @@ def test_a_stray_comment_mark_in_prose_hides_no_section(templated):
           "source": "https://x.org/2"}], ledger=templated)
     add([{"target": r["id"], "gist": "later", "who": "ada", "source": "https://x.org/3"}], ledger=templated)
     text = Path(r["path"]).read_text()
+    assert parse_question(text).section("Basis").endswith("in its header.")
     gists = [a.gist for a in parse_question(text).answers]
     assert gists == ["yes", "it opens with <!-- and never closes", "later"]
     assert text.index("later") < text.index("## Checks")
