@@ -12,7 +12,7 @@
 - [qna.search](_autosummary/qna.search.html.md): Ranking passages against a draft question: BM25 by default, an embedder when given one.
 - [qna.sources](_autosummary/qna.sources.html.md): Sources: where a scope’s knowledge lives, read as passages a search can rank.
 - [For AI agents](ai-agents.html.md): qna ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-21 09:58 UTC from commit 1656a51 on branch main, for qna 0.0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 02:36 UTC from commit 9339e65 on branch main, for qna 0.0...
 
 ## Optional
 

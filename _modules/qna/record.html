@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=47de8214"></script>
+    <script src="../../_static/documentation_options.js?v=8c5712d9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.3" />
+  <meta name="docsearch:version" content="0.0.4" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -766,10 +766,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"STATUSES"</span><span class="p">,</span>
+    <span class="s2">"TEMPLATE_FILE"</span><span class="p">,</span>
     <span class="s2">"Answer"</span><span class="p">,</span>
     <span class="s2">"Question"</span><span class="p">,</span>
+    <span class="s2">"Template"</span><span class="p">,</span>
+    <span class="s2">"front_lines"</span><span class="p">,</span>
     <span class="s2">"parse_question"</span><span class="p">,</span>
     <span class="s2">"render_question"</span><span class="p">,</span>
+    <span class="s2">"section_span"</span><span class="p">,</span>
     <span class="s2">"slugify"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -784,6 +788,17 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"(?:\[(?P&lt;where&gt;[^\]]*)\]\((?P&lt;link&gt;[^)]*)\)\s*:?\s*)?(?P&lt;gist&gt;.*)$"</span>
 <span class="p">)</span>
 <span class="n">_COMMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--.*?--&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span><span class="p">)</span>
+<span class="n">_COMMENT_LINES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^(## [^\n]*?|[ \t]*)&lt;!--.*?--&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)</span>
+
+<span class="c1"># The file in a ledger folder that shows what its records look like. It is not a record.</span>
+<span class="n">TEMPLATE_FILE</span> <span class="o">=</span> <span class="s2">"_template.md"</span>
+
+<span class="c1"># The keys that say something about one question: a template's text for them is a placeholder.</span>
+<span class="n">_PER_QUESTION_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"question"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"working_answer"</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">"matters_for"</span><span class="p">,</span> <span class="s2">"raised"</span><span class="p">,</span> <span class="s2">"asked"</span><span class="p">)</span>
+    <span class="o">+</span> <span class="p">(</span><span class="s2">"superseded_by"</span><span class="p">,</span> <span class="s2">"valid_until"</span><span class="p">,</span> <span class="s2">"related"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">_ASK_NAMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ask"</span><span class="p">,</span> <span class="s2">"asked_of"</span><span class="p">)</span>  <span class="c1"># two names for whom to ask; a record uses its template's</span>
 
 <span class="c1"># Keys written first, in this order; any other key keeps its place after them.</span>
 <span class="n">KEY_ORDER</span> <span class="o">=</span> <span class="p">(</span>
@@ -864,8 +879,8 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.Question.section">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">section</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The text under ``## &lt;name&gt;``, without its heading or HTML comments."""</span>
-        <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"^## </span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">\s*$(.*?)(?=^## |\Z)"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">_COMMENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">m</span> <span class="k">else</span> <span class="s2">""</span></div>
+        <span class="n">span</span> <span class="o">=</span> <span class="n">section_span</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_COMMENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">[</span><span class="nb">slice</span><span class="p">(</span><span class="o">*</span><span class="n">span</span><span class="p">)])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">span</span> <span class="k">else</span> <span class="s2">""</span></div>
 
 
 <div class="viewcode-block" id="Question.text">
@@ -947,13 +962,153 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; parse_question(text).question</span>
 <span class="sd">    'Is the shop open on Sundays?'</span>
 <span class="sd">    """</span>
-    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">KEY_ORDER</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">meta</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">meta</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KEY_ORDER</span><span class="p">]</span>
-    <span class="n">front</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">meta</span><span class="p">[</span><span class="n">k</span><span class="p">])</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">)</span>
+    <span class="n">front</span> <span class="o">=</span> <span class="n">front_lines</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">meta</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_key_rank</span><span class="p">)})</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">line</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">answers</span><span class="p">)</span>
     <span class="n">out</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"---</span><span class="se">\n</span><span class="si">{</span><span class="n">front</span><span class="si">}</span><span class="se">\n</span><span class="s2">---</span><span class="se">\n\n</span><span class="s2">## Basis</span><span class="se">\n\n</span><span class="si">{</span><span class="n">basis</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">## Answers</span><span class="se">\n\n</span><span class="si">{</span><span class="n">lines</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">extra_sections</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
         <span class="n">out</span> <span class="o">+=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">extra_sections</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
     <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sections</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Each ``## `` section: its title, where its heading starts, and where its text starts and ends.</span>
+
+<span class="sd">    A line inside a comment is not a heading. Only a comment that opens a line, or on a</span>
+<span class="sd">    heading, counts: a stray ``&lt;!--`` in someone's prose hides nothing.</span>
+<span class="sd">    """</span>
+    <span class="n">visible</span> <span class="o">=</span> <span class="n">_COMMENT_LINES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">" "</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])),</span> <span class="n">body</span><span class="p">)</span>
+    <span class="n">heads</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^## (.*)$"</span><span class="p">,</span> <span class="n">visible</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">))</span>
+    <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">heads</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span> <span class="o">+</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="n">end</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">heads</span><span class="p">,</span> <span class="n">ends</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+
+
+<div class="viewcode-block" id="section_span">
+<a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.section_span">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">section_span</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Where the text under ``## &lt;name&gt;`` starts and ends in ``body``, or ``None``.</span>
+
+<span class="sd">    &gt;&gt;&gt; body = "## Basis\\nWhy.\\n## Answers\\n"</span>
+<span class="sd">    &gt;&gt;&gt; body[slice(*section_span(body, "Basis"))]</span>
+<span class="sd">    '\\nWhy.\\n'</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">(((</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span> <span class="k">for</span> <span class="n">title</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">_sections</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">title</span> <span class="o">==</span> <span class="n">name</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="Template">
+<a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.Template">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Template</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A ledger's ``_template.md``: the front-matter keys and the sections its records have.</span>
+
+<span class="sd">    Its text is placeholder prose, which must not be recorded as if it were true. So its body</span>
+<span class="sd">    keeps only the ``## `` headings and the comments, and the keys that say something about one question</span>
+<span class="sd">    (its working answer, when it was asked, what it matters for) keep no value. Any other key's</span>
+<span class="sd">    value is the default for new records. The front matter is flat, as a record's is.</span>
+
+<span class="sd">    &gt;&gt;&gt; t = Template.parse('''---</span>
+<span class="sd">    ... id: q-000</span>
+<span class="sd">    ... question: One sentence</span>
+<span class="sd">    ... status: assumed</span>
+<span class="sd">    ... working_answer: Our best guess</span>
+<span class="sd">    ... weight: medium   # low, medium or high</span>
+<span class="sd">    ... ask: lena</span>
+<span class="sd">    ... ---</span>
+<span class="sd">    ...</span>
+<span class="sd">    ... ## Answers</span>
+<span class="sd">    ...</span>
+<span class="sd">    ... &lt;!-- one line per answer --&gt;</span>
+<span class="sd">    ...</span>
+<span class="sd">    ... ## Checks</span>
+<span class="sd">    ... ''')</span>
+<span class="sd">    &gt;&gt;&gt; print(t.render({"id": "q-004", "question": "Is rye in stock?", "status": "open", "asked_of": "ada"}))</span>
+<span class="sd">    ---</span>
+<span class="sd">    id: q-004</span>
+<span class="sd">    question: Is rye in stock?</span>
+<span class="sd">    status: open</span>
+<span class="sd">    working_answer:</span>
+<span class="sd">    weight: medium</span>
+<span class="sd">    ask: ada</span>
+<span class="sd">    ---</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    ## Answers</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    &lt;!-- one line per answer --&gt;</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    ## Checks</span>
+<span class="sd">    &lt;BLANKLINE&gt;</span>
+<span class="sd">    """</span>
+
+    <span class="n">fields</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span>
+
+<div class="viewcode-block" id="Template.parse">
+<a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.Template.parse">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">parse</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Template</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The template in ``text``. Raises ``ValueError`` when it does not open with front matter."""</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_FRONT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufeff</span><span class="s2"> </span><span class="se">\t\r\n</span><span class="s2">"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">TEMPLATE_FILE</span><span class="si">}</span><span class="s2">: it must open with front matter between two '---' lines"</span><span class="p">)</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)]</span>
+        <span class="n">fields</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">k</span><span class="p">:</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_PER_QUESTION_KEYS</span> <span class="k">else</span> <span class="n">_without_comment</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">_parse_front</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">_COMMENT</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">][:</span> <span class="n">_first_heading</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">])])</span>
+        <span class="k">for</span> <span class="n">title</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">_sections</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]):</span>
+            <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"## </span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">*</span><span class="n">_COMMENT</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="n">at</span><span class="p">:</span><span class="n">end</span><span class="p">])]</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">fields</span><span class="o">=</span><span class="n">fields</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="Template.render">
+<a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.Template.render">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">meta</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">basis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The text of a new record: the template's keys, in its order and filled by ``meta``, then the rest.</span>
+
+<span class="sd">        ``ask`` and ``asked_of`` are one key, written under the template's name.</span>
+<span class="sd">        """</span>
+        <span class="n">given</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+        <span class="n">asks</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_ASK_NAMES</span><span class="p">]</span>
+        <span class="n">asked</span> <span class="o">=</span> <span class="p">[</span><span class="n">given</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_ASK_NAMES</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">given</span><span class="p">]</span> <span class="k">if</span> <span class="n">asks</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">asked</span><span class="p">:</span>
+            <span class="n">given</span> <span class="o">|=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">asks</span><span class="p">,</span> <span class="nb">next</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">asked</span><span class="p">),</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="n">front</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">given</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="n">front</span> <span class="o">|=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">given</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_key_rank</span><span class="p">)}</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span>
+        <span class="k">if</span> <span class="n">basis</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">section_span</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="s2">"Basis"</span><span class="p">):</span>
+                <span class="n">at</span> <span class="o">=</span> <span class="n">_first_heading</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+                <span class="n">body</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">body</span><span class="p">[:</span><span class="n">at</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">## Basis</span><span class="se">\n\n</span><span class="si">{</span><span class="n">body</span><span class="p">[</span><span class="n">at</span><span class="p">:]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">section_span</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="s2">"Basis"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># after the section's comments</span>
+            <span class="n">body</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">body</span><span class="p">[:</span><span class="n">at</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">basis</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">body</span><span class="p">[</span><span class="n">at</span><span class="p">:]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"---</span><span class="se">\n</span><span class="si">{</span><span class="n">front_lines</span><span class="p">(</span><span class="n">front</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">---</span><span class="se">\n\n</span><span class="si">{</span><span class="n">body</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span></div>
+</div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_heading</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">min</span><span class="p">((</span><span class="n">at</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_sections</span><span class="p">(</span><span class="n">body</span><span class="p">)),</span> <span class="n">default</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_without_comment</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A template's value without the ``# note`` or ``&lt;!-- note --&gt;`` after it."""</span>
+    <span class="k">if</span> <span class="n">value</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s1">'"'</span><span class="p">):</span>
+        <span class="n">quoted</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"""("(?:\\.|[^"\\])*"|'(?:''|[^'])*')\s*(?:(?&lt;=\s)#\s.*|&lt;!--.*)?$"""</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">quoted</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">quoted</span> <span class="k">else</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(^|\s+)#\s.*$"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">_COMMENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_key_rank</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">KEY_ORDER</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">KEY_ORDER</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">KEY_ORDER</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="front_lines">
+<a class="viewcode-back" href="../../_autosummary/qna.record.html#qna.front_lines">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">front_lines</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``key: value`` lines, one per key: a value's line breaks become spaces."""</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">meta</span><span class="o">.</span><span class="n">items</span><span class="p">())</span></div>
 
 </pre></div>
 

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T09:58:20Z",
+  "built_at": "2026-12-22T02:36:53Z",
   "package": {
     "name": "qna",
-    "version": "0.0.3",
+    "version": "0.0.4",
     "display_name": "qna",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "1656a51e4a23672a4c413cf5f01c46553558f89f",
-    "short_commit": "1656a51",
+    "commit": "9339e6548847e8f5965eae2cf0ab91094dbff904",
+    "short_commit": "9339e65",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/qna",
-    "commit_url": "https://github.com/thorwhalen/qna/commit/1656a51e4a23672a4c413cf5f01c46553558f89f",
+    "commit_url": "https://github.com/thorwhalen/qna/commit/9339e6548847e8f5965eae2cf0ab91094dbff904",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/qna",
-    "sha": "1656a51e4a23672a4c413cf5f01c46553558f89f",
+    "sha": "9339e6548847e8f5965eae2cf0ab91094dbff904",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50775029119",
-    "run_url": "https://github.com/thorwhalen/qna/actions/runs/50775029119",
+    "run_id": "50955303961",
+    "run_url": "https://github.com/thorwhalen/qna/actions/runs/50955303961",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,18 @@
   },
   "site": {
     "modules_documented": 5,
-    "objects_documented": 48
+    "objects_documented": 53
   },
   "pypi": {
     "checked": true,
     "latest": "0.0.4",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout 1656a51e4a23672a4c413cf5f01c46553558f89f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/qna && cd qna\ngit checkout 9339e6548847e8f5965eae2cf0ab91094dbff904\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install qna` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

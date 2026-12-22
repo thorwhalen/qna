@@ -1,4 +1,4 @@
-> built 2026-12-21 09:58 UTC from 1656a51 (main) · qna 0.0.3. Details: build_info.json
+> built 2026-12-22 02:36 UTC from 9339e65 (main) · qna 0.0.4. Details: build_info.json
 
 # index.html.md
 
@@ -33,7 +33,7 @@ asked: 2025-03-04, https://example.org/threads/17
 - 2025-03-05 · lena · [email](https://example.org/mail/88): Tuesday mornings, before 9.
 ```
 
-Statuses: `open`, `assumed`, `answered`, `checked`, `contradicted`, `superseded`, `retired`. Record answers with `qna add <scope> answers.json` (JSON in, JSON out; verbs `new`, `answers`, `confirms`, `contradicts`, `supersedes`). Every answer needs a source.
+Statuses: `open`, `assumed`, `answered`, `checked`, `contradicted`, `superseded`, `retired`. Record answers with `qna add <scope> answers.json` (JSON in, JSON out; verbs `new`, `answers`, `confirms`, `contradicts`, `supersedes`). Every answer needs a source. New records take the shape of the ledger’s `_template.md` when it has one.
 
 ## Scopes
 
@@ -398,16 +398,19 @@ True
 
 ### Functions
 
-| [`parse_question`](_autosummary/qna.record.html.md#qna.record.parse_question)(text, \*[, path])                 | Parse a question file's text.                                      |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
-| [`render_question`](_autosummary/qna.record.html.md#qna.record.render_question)(meta, \*[, basis, answers, ...]) | The text of a question file, front matter keys in the usual order. |
-| [`slugify`](_autosummary/qna.record.html.md#qna.record.slugify)(text, \*[, max_words])                   | A short file-name slug from a question.                            |
+| [`front_lines`](_autosummary/qna.record.html.md#qna.record.front_lines)(meta)                                | `key: value` lines, one per key: a value's line breaks become spaces.   |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`parse_question`](_autosummary/qna.record.html.md#qna.record.parse_question)(text, \*[, path])                 | Parse a question file's text.                                           |
+| [`render_question`](_autosummary/qna.record.html.md#qna.record.render_question)(meta, \*[, basis, answers, ...]) | The text of a question file, front matter keys in the usual order.      |
+| [`section_span`](_autosummary/qna.record.html.md#qna.record.section_span)(body, name)                         | Where the text under `## <name>` starts and ends in `body`, or `None`.  |
+| [`slugify`](_autosummary/qna.record.html.md#qna.record.slugify)(text, \*[, max_words])                   | A short file-name slug from a question.                                 |
 
 ### Classes
 
-| [`Answer`](_autosummary/qna.record.html.md#qna.record.Answer)(when, who, gist[, where, link])   | One answer line: when, who, where (a link), and its gist in brief.          |
-|-------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`Question`](_autosummary/qna.record.html.md#qna.record.Question)(meta[, body, answers, path])    | A question record: its front matter, its answers, and the rest of its body. |
+| [`Answer`](_autosummary/qna.record.html.md#qna.record.Answer)(when, who, gist[, where, link])   | One answer line: when, who, where (a link), and its gist in brief.                  |
+|-------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`Question`](_autosummary/qna.record.html.md#qna.record.Question)(meta[, body, answers, path])    | A question record: its front matter, its answers, and the rest of its body.         |
+| [`Template`](_autosummary/qna.record.html.md#qna.record.Template)(fields, body)                   | A ledger's `_template.md`: the front-matter keys and the sections its records have. |
 
 ### *class* qna.record.Answer(when, who, gist, where='', link='')
 
@@ -442,6 +445,79 @@ What a search sees: the question, its working answer, its answers and basis.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### *class* qna.record.Template(fields, body)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A ledger’s `_template.md`: the front-matter keys and the sections its records have.
+
+Its text is placeholder prose, which must not be recorded as if it were true. So its body
+keeps only the 
+
+```
+``
+```
+
+## \`\` headings and the comments, and the keys that say something about one question
+(its working answer, when it was asked, what it matters for) keep no value. Any other key’s
+value is the default for new records. The front matter is flat, as a record’s is.
+
+```pycon
+>>> t = Template.parse('''---
+... id: q-000
+... question: One sentence
+... status: assumed
+... working_answer: Our best guess
+... weight: medium   # low, medium or high
+... ask: lena
+... ---
+...
+... ## Answers
+...
+... <!-- one line per answer -->
+...
+... ## Checks
+... ''')
+>>> print(t.render({"id": "q-004", "question": "Is rye in stock?", "status": "open", "asked_of": "ada"}))
+---
+id: q-004
+question: Is rye in stock?
+status: open
+working_answer:
+weight: medium
+ask: ada
+---
+
+## Answers
+
+<!-- one line per answer -->
+
+## Checks
+```
+
+#### *classmethod* parse(text)
+
+The template in `text`. Raises `ValueError` when it does not open with front matter.
+
+* **Return type:**
+  [`Template`](_autosummary/qna.record.html.md#qna.record.Template)
+
+#### render(meta, `*`, basis='')
+
+The text of a new record: the template’s keys, in its order and filled by `meta`, then the rest.
+
+`ask` and `asked_of` are one key, written under the template’s name.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### qna.record.front_lines(meta)
+
+`key: value` lines, one per key: a value’s line breaks become spaces.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### qna.record.parse_question(text, `*`, path='')
 
 Parse a question file’s text. Raises `ValueError` when it has no `question:` key.
@@ -463,6 +539,19 @@ The text of a question file, front matter keys in the usual order.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### qna.record.section_span(body, name)
+
+Where the text under `## <name>` starts and ends in `body`, or `None`.
+
+```pycon
+>>> body = "## Basis\nWhy.\n## Answers\n"
+>>> body[slice(*section_span(body, "Basis"))]
+'\nWhy.\n'
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### qna.record.slugify(text, `*`, max_words=6)
 
@@ -722,18 +811,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 09:58 UTC** from commit 1656a51 on branch main, for **qna 0.0.3** (from pyproject.toml).
+This documentation was built on **2026-12-22 02:36 UTC** from commit 9339e65 on branch main, for **qna 0.0.4** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install qna` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1656a51e4a23672a4c413cf5f01c46553558f89f |
+| Commit              | 9339e6548847e8f5965eae2cf0ab91094dbff904 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -744,9 +831,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/qna                                                                |
-| Run          | 50775029119                                                                   |
+| Run          | 50955303961                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 1656a51e4a23672a4c413cf5f01c46553558f89f (in the history of the built commit) |
+| Event commit | 9339e6548847e8f5965eae2cf0ab91094dbff904 (in the history of the built commit) |
 
 ## Tools
 
@@ -771,13 +858,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.4, newer than the documented version (0.0.3).
+Latest release: 0.0.4, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/qna && cd qna
-git checkout 1656a51e4a23672a4c413cf5f01c46553558f89f
+git checkout 9339e6548847e8f5965eae2cf0ab91094dbff904
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

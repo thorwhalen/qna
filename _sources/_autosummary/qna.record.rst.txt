@@ -8,8 +8,10 @@ qna.record
 
    .. autosummary::
    
+      front_lines
       parse_question
       render_question
+      section_span
       slugify
    
    .. rubric:: Classes
@@ -18,4 +20,5 @@ qna.record
    
       Answer
       Question
+      Template
    
