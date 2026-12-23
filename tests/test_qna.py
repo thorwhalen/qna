@@ -803,14 +803,14 @@ def test_a_name_that_git_holds_with_decomposed_accents_is_read_at_a_ref(tmp_path
     import qna.sources as qs
 
     def git(*args, **kw):
-        done = subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, text=True, check=True, **kw)
-        return done.stdout.strip()
+        done = subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, check=True, **kw)
+        return done.stdout.decode().strip()
 
     git("init", "-q")
     (tmp_path / "docs").mkdir()
-    blob = git("hash-object", "-w", "--stdin", input="the menu")
+    blob = git("hash-object", "-w", "--stdin", input=b"the menu")
     names = ("docs/a.md", '"docs/cafe\\314\\201.md"', "docs/z.md")
-    git("update-index", "--index-info", input="".join(f"100644 {blob}\t{name}\n" for name in names))
+    git("update-index", "--index-info", input="".join(f"100644 {blob}\t{name}\n" for name in names).encode())
     commit = git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit-tree", git("write-tree"), "-m", "a")
     texts, skipped = _skipped(qs.Source(path=str(tmp_path / "docs"), ref=commit))
     assert (texts, skipped) == (["the menu"] * 3, [])
