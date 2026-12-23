@@ -1,4 +1,4 @@
-> built 2026-12-23 11:18 UTC from 424c6b1 (main) · qna 0.0.5. Details: build_info.json
+> built 2026-12-23 13:36 UTC from 8b32177 (main) · qna 0.0.6. Details: build_info.json
 
 # index.html.md
 
@@ -50,12 +50,15 @@ path = "docs/questions"
 [[source]]
 path = "docs/meetings"
 kind = "notes"
+exclude = ["drafts/*"]           # patterns relative to the source, also at a ref
 
 [[source]]
 path = "../shared-kb/docs"
 kind = "kb"
 ref = "answers-branch"           # a branch not merged yet
 ```
+
+The ledger is read as a source too, so what `qna add` writes there is found without naming it twice.
 
 ## In Python
 
@@ -225,6 +228,10 @@ A draft and what the scope already holds about it.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A named set of sources, and where new question records go.
+
+#### *property* names_no_source *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the scope file names nothing to read (its ledger is read all the same).
 
 ### *class* qna.Source(path, kind='notes', ref='', label='', audience='private', exclude=(), repo='')
 
@@ -598,7 +605,7 @@ root = "~/work/example-hub"          # relative paths resolve here (default: thi
 ingest_profile = "example"           # optional: also read ~/.config/ingest/profiles/example.toml
 
 [ledger]
-path = "docs/questions"              # where `qna add` writes new question records
+path = "docs/questions"              # where `qna add` writes new question records; read as a source too
 
 [[source]]
 path = "docs/meetings"
@@ -639,6 +646,10 @@ audience = "shared"
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A named set of sources, and where new question records go.
+
+#### *property* names_no_source *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the scope file names nothing to read (its ledger is read all the same).
 
 ### qna.scope.load_scope(name_or_path)
 
@@ -831,18 +842,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 11:18 UTC** from commit 424c6b1 on branch main, for **qna 0.0.5** (from pyproject.toml).
+This documentation was built on **2026-12-23 13:36 UTC** from commit 8b32177 on branch main, for **qna 0.0.6** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install qna` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9 |
+| Commit              | 8b32177c6fa4fdd63654f29f96eff272ed1779ab |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -853,9 +862,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/qna                                                                |
-| Run          | 51318844152                                                                   |
+| Run          | 51345083132                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9 (in the history of the built commit) |
+| Event commit | 8b32177c6fa4fdd63654f29f96eff272ed1779ab (in the history of the built commit) |
 
 ## Tools
 
@@ -880,13 +889,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.6, newer than the documented version (0.0.5).
+Latest release: 0.0.6, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/qna && cd qna
-git checkout 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9
+git checkout 8b32177c6fa4fdd63654f29f96eff272ed1779ab
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

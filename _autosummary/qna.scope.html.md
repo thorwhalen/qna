@@ -16,7 +16,7 @@ root = "~/work/example-hub"          # relative paths resolve here (default: thi
 ingest_profile = "example"           # optional: also read ~/.config/ingest/profiles/example.toml
 
 [ledger]
-path = "docs/questions"              # where `qna add` writes new question records
+path = "docs/questions"              # where `qna add` writes new question records; read as a source too
 
 [[source]]
 path = "docs/meetings"
@@ -57,6 +57,10 @@ audience = "shared"
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A named set of sources, and where new question records go.
+
+#### *property* names_no_source *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the scope file names nothing to read (its ledger is read all the same).
 
 ### qna.scope.load_scope(name_or_path)
 

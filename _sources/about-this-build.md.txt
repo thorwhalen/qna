@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-23 11:18 UTC** from commit <a href="https://github.com/thorwhalen/qna/commit/424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9"><code>424c6b1</code></a> on branch <code>main</code>, for **qna 0.0.5** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-23 13:36 UTC** from commit <a href="https://github.com/thorwhalen/qna/commit/8b32177c6fa4fdd63654f29f96eff272ed1779ab"><code>8b32177</code></a> on branch <code>main</code>, for **qna 0.0.6** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install qna` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/qna/commit/424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9"><code>424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9</code></a> |
+| Commit | <a href="https://github.com/thorwhalen/qna/commit/8b32177c6fa4fdd63654f29f96eff272ed1779ab"><code>8b32177c6fa4fdd63654f29f96eff272ed1779ab</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>thorwhalen/qna</code> |
-| Run | <a href="https://github.com/thorwhalen/qna/actions/runs/51318844152">51318844152</a> |
+| Run | <a href="https://github.com/thorwhalen/qna/actions/runs/51345083132">51345083132</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9</code> (in the history of the built commit) |
+| Event commit | <code>8b32177c6fa4fdd63654f29f96eff272ed1779ab</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/qna/0.0.6/">0.0.6</a>, newer than the documented version (0.0.5).
+Latest release: <a href="https://pypi.org/project/qna/0.0.6/">0.0.6</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/qna && cd qna
-git checkout 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9
+git checkout 8b32177c6fa4fdd63654f29f96eff272ed1779ab
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

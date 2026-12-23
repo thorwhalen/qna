@@ -133,6 +133,10 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A named set of sources, and where new question records go.
 
+#### *property* names_no_source *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the scope file names nothing to read (its ledger is read all the same).
+
 ### *class* qna.Source(path, kind='notes', ref='', label='', audience='private', exclude=(), repo='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)

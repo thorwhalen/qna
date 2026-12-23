@@ -46,12 +46,15 @@ path = "docs/questions"
 [[source]]
 path = "docs/meetings"
 kind = "notes"
+exclude = ["drafts/*"]           # patterns relative to the source, also at a ref
 
 [[source]]
 path = "../shared-kb/docs"
 kind = "kb"
 ref = "answers-branch"           # a branch not merged yet
 ```
+
+The ledger is read as a source too, so what `qna add` writes there is found without naming it twice.
 
 ## In Python
 
