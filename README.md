@@ -73,5 +73,5 @@ The shipped skill (`qna/data/skills/qna/SKILL.md`) is the procedure every questi
 | `qna check SCOPE [DRAFTS]` | lookup before asking; `--json`, `-k N`, `--out FILE`, `--dense model2vec` |
 | `qna add SCOPE [CANDIDATES]` | apply JSON candidates to the ledger; `--dry-run` |
 | `qna list SCOPE` | the question records the scope holds |
-| `qna sources SCOPE` | the sources a scope reads, with passage counts (`-`: nothing could be read) |
+| `qna sources SCOPE` | the sources a scope reads, with passage counts (`-`: nothing could be read; `12+`: not read whole) |
 | `qna extract-spec` | the extraction procedure and candidate schema |

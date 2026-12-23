@@ -609,6 +609,47 @@ def test_a_source_read_in_part_gives_its_passages_and_is_named(tmp_path, monkeyp
     assert "not read whole" in why and "shut" in why and "(and 1 more)" in why
 
 
+def test_what_the_scope_leaves_out_raises_no_alarm(tmp_path, monkeypatch):
+    import os
+    from qna.sources import Source
+    for name in ("a.md", ".cache/b.md", "private/c.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    _write(tmp_path / "ledger" / "_template.md", "---\nquestion: One\n---\n")
+    scandir = os.scandir
+
+    def refuse_some(d="."):
+        if str(d).endswith((".cache", "private")):
+            raise PermissionError(13, "Permission denied", str(d))
+        return scandir(d)
+
+    monkeypatch.setattr(os, "scandir", refuse_some)
+    notes = Source(path=str(tmp_path / "notes"), exclude=("private/*",))
+    assert _skipped(notes, Source(path=str(tmp_path / "ledger"))) == (["text of a.md"], [])
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "geteuid"), reason="links need a privilege on Windows")
+def test_a_link_to_nothing_is_named(tmp_path):
+    from qna.sources import Source
+    _write(tmp_path / "notes" / "a.md", "here\n")
+    (tmp_path / "notes" / "b.md").symlink_to(tmp_path / "not-mounted" / "b.md")
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    assert texts == ["here"] and "a link to nothing" in why
+
+
+@pytest.mark.skipif(not getattr(__import__("os"), "geteuid", int)(), reason="permissions do not bind root")
+def test_a_folder_that_cannot_be_entered_does_not_stop_the_source(tmp_path):
+    from qna.sources import Source
+    for name in ("a.md", "mid/m.md", "z.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    mid = tmp_path / "notes" / "mid"
+    mid.chmod(0o444)
+    try:
+        texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    finally:
+        mid.chmod(0o755)
+    assert texts == ["text of a.md", "text of z.md"] and "not read whole" in why
+
+
 def test_issues_that_cannot_be_listed_do_not_stop_the_others(tmp_path, monkeypatch):
     from qna import sources as qs
     _write(tmp_path / "a.md", "here\n")

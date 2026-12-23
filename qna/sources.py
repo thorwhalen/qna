@@ -46,6 +46,7 @@ KINDS = (
     "other",
 )
 TEXT_SUFFIXES = (".md", ".markdown", ".txt")
+NO_TEXT_FILE = "no text file there"
 DEFAULT_CHUNK_CHARS = 1200
 _DATE = re.compile(r"(20\d{2}-\d{2}-\d{2})")
 
@@ -98,6 +99,8 @@ def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
     ).stdout.split("\n")
     if rel and not any(listed):
         raise FileNotFoundError(f"no such file or folder at {ref}")
+    if not any(name.endswith(TEXT_SUFFIXES) for name in listed):
+        raise FileNotFoundError(NO_TEXT_FILE)
     for name in filter(None, listed):
         if name.endswith(TEXT_SUFFIXES) and Path(name).name != TEMPLATE_FILE:
             text = subprocess.run(
@@ -126,13 +129,27 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
     if not path.is_dir():
         raise FileNotFoundError("no such file or folder")
     unread: list[OSError] = []
-    for f in sorted(Path(d) / name for d, _, names in os.walk(path, onerror=unread.append) for name in names):
-        if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES) or f.name == TEMPLATE_FILE:
-            continue
-        rel = f.relative_to(path)
-        if any(part.startswith(".") for part in rel.parts) or any(rel.match(g) for g in source.exclude):
+
+    def excluded(rel: Path) -> bool:
+        return any(rel.match(g) for g in source.exclude)
+
+    def refused(e: OSError) -> None:
+        folder = Path(e.filename).relative_to(path)
+        if not excluded(folder) and not excluded(folder / "any"):
+            unread.append(e)
+
+    found = []
+    for folder, subfolders, names in os.walk(path, onerror=refused):
+        subfolders[:] = [d for d in subfolders if not d.startswith(".")]
+        found += [Path(folder) / n for n in names if n.endswith(TEXT_SUFFIXES) and not n.startswith(".")]
+    for f in sorted(found):
+        if f.name == TEMPLATE_FILE or excluded(f.relative_to(path)):
             continue
         try:
+            if not f.is_file():
+                if f.is_symlink() and not f.exists():
+                    unread.append(FileNotFoundError(f"a link to nothing: {f}"))
+                continue
             text = f.read_text(errors="replace")
         except OSError as e:
             unread.append(e)
@@ -141,6 +158,8 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
     if unread:
         more = f" (and {len(unread) - 1} more)" if len(unread) > 1 else ""
         raise OSError(f"not read whole: {unread[0]}{more}")
+    if not found:
+        raise FileNotFoundError(NO_TEXT_FILE)
 
 
 def _chunks(text: str, *, max_chars: int) -> Iterator[tuple[int, str, str]]:
@@ -255,13 +274,12 @@ def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iter
 
     Raises when the source could not be read, or not whole (after the passages that could be),
     and when it holds no text file at all: a folder that is not mounted is often there and empty.
+    :func:`read_sources` with ``skipped=`` collects the reasons instead of raising.
     """
     if source.kind == "issues":
         yield from issue_passages(_gh_issues(source.repo), repo=source.repo)
         return
-    empty = True
     for file, text in _files(source):
-        empty = False
         m = _DATE.search(Path(file).name)
         date = m.group(1) if m else ""
         if text.startswith("---"):
@@ -303,8 +321,6 @@ def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iter
                 heading=heading,
                 date=date,
             )
-    if empty:
-        raise FileNotFoundError("no text file there")
 
 
 def read_sources(
@@ -314,7 +330,7 @@ def read_sources(
 
     A source that cannot be read, or not whole, does not stop the others: a line on stderr
     names it, and the same line (``<source>: <why>``) is appended to ``skipped`` when a list
-    is given.
+    is given (complete once every passage has been taken).
     """
     seen: set[tuple[str, str]] = set()
     anchors: set[str] = set()  # a file inside two overlapping sources is ranked once, from the first
@@ -336,4 +352,4 @@ def read_sources(
             line = f"{where}: {detail[0] if detail else e}"
             if skipped is not None:
                 skipped.append(line)
-            print(f"qna: skipped source {line}", file=sys.stderr)
+            print(f"qna: skipped source, or part of it: {line}", file=sys.stderr)
