@@ -797,3 +797,20 @@ def test_a_file_name_that_is_not_utf_8_is_read_and_printable(tmp_path, monkeypat
     monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(args, 0, answers[args[3]], ""))
     [p] = qs.read_source(qs.Source(path=str(tmp_path / "docs"), ref="main"))
     assert p.text == "the menu" and "caf\ufffd.md" in p.anchor.encode("utf-8").decode()
+
+
+def test_a_name_that_git_holds_with_decomposed_accents_is_read_at_a_ref(tmp_path):
+    import qna.sources as qs
+
+    def git(*args, **kw):
+        done = subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, text=True, check=True, **kw)
+        return done.stdout.strip()
+
+    git("init", "-q")
+    (tmp_path / "docs").mkdir()
+    blob = git("hash-object", "-w", "--stdin", input="the menu")
+    names = ("docs/a.md", '"docs/cafe\\314\\201.md"', "docs/z.md")
+    git("update-index", "--index-info", input="".join(f"100644 {blob}\t{name}\n" for name in names))
+    commit = git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit-tree", git("write-tree"), "-m", "a")
+    texts, skipped = _skipped(qs.Source(path=str(tmp_path / "docs"), ref=commit))
+    assert (texts, skipped) == (["the menu"] * 3, [])

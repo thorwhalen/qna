@@ -133,7 +133,7 @@ def _find(name_or_path: str) -> Path | None:
 
 def _ledger_source(ledger: str) -> Source:
     """The source a ledger is when no ``[[source]]`` covers it."""
-    return Source(path=ledger, kind="questions", label="the ledger, named under [ledger] only")
+    return Source(path=ledger, kind="questions", label="the ledger, which `qna add` starts")
 
 
 # A record as `qna add` names it, to ask whether a source's patterns leave records out.

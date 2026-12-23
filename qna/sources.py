@@ -125,9 +125,13 @@ def _files_at_ref(path: Path, ref: str, *, exclude: tuple[str, ...] = ()) -> Ite
             return parts[-1] != TEMPLATE_FILE and not matches_any(PurePosixPath(*parts[depth:]), exclude)
 
         names = list(filter(wanted, names))
+    # the name as git gave it: on macOS git composes the accents of its arguments, and misses it
+    as_named = {**os.environ, "GIT_CONFIG_COUNT": "1"}
+    as_named |= {"GIT_CONFIG_KEY_0": "core.precomposeunicode", "GIT_CONFIG_VALUE_0": "false"}
     for name in names:
         text = subprocess.run(
             ["git", "-C", str(root), "show", f"{ref}:{name}"],
+            env=as_named,
             capture_output=True,
             encoding="utf-8",
             errors="replace",
