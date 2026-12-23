@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=8c5712d9"></script>
+    <script src="../_static/documentation_options.js?v=282f96c0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4" />
+  <meta name="docsearch:version" content="0.0.5" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -423,7 +423,7 @@ revisits something on purpose.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#qna.read_source" title="qna.read_source"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_source</span></code></a>(source, *[, max_chars])</p></td>
 <td><p>The passages of one source.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#qna.read_sources" title="qna.read_sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_sources</span></code></a>(sources, *[, max_chars])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#qna.read_sources" title="qna.read_sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_sources</span></code></a>(sources, *[, max_chars, skipped])</p></td>
 <td><p>The passages of several sources, each read once.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#qna.render_markdown" title="qna.render_markdown"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_markdown</span></code></a>(results, *[, title])</p></td>
@@ -436,7 +436,7 @@ revisits something on purpose.</p>
 <td><p>Where scopes are found by name: <code class="docutils literal notranslate"><span class="pre">$QNA_SCOPES</span></code>, else <code class="docutils literal notranslate"><span class="pre">~/.config/qna/scopes</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#qna.to_json" title="qna.to_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_json</span></code></a>(results)</p></td>
-<td><p>The results as JSON: a list of <code class="docutils literal notranslate"><span class="pre">{draft,</span> <span class="pre">hits}</span></code>.</p></td>
+<td><p>The results as JSON: a list of <code class="docutils literal notranslate"><span class="pre">{draft,</span> <span class="pre">hits,</span> <span class="pre">not_searched}</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -465,7 +465,7 @@ revisits something on purpose.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#qna.Question" title="qna.Question"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Question</span></code></a>(meta[, body, answers, path])</p></td>
 <td><p>A question record: its front matter, its answers, and the rest of its body.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#qna.Result" title="qna.Result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Result</span></code></a>(draft[, hits])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#qna.Result" title="qna.Result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Result</span></code></a>(draft[, hits, not_searched])</p></td>
 <td><p>A draft and what the scope already holds about it.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#qna.Scope" title="qna.Scope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Scope</span></code></a>(name, sources[, ledger])</p></td>
@@ -589,9 +589,11 @@ words and the project’s own terms both count.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="qna.Result">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">Result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/check.html#Result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.Result" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">Result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">not_searched</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/check.html#Result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.Result" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>A draft and what the scope already holds about it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">not_searched</span></code> names the scope’s sources that could not be read, or not whole
+(<code class="docutils literal notranslate"><span class="pre">&lt;source&gt;:</span> <span class="pre">&lt;why&gt;</span></code>): finding nothing says nothing about them.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -695,6 +697,9 @@ or a JSON list of strings or of <code class="docutils literal notranslate"><span
 <dt class="sig sig-object py" id="qna.read_source">
 <span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">read_source</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/sources.html#read_source"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.read_source" title="Link to this definition">#</a></dt>
 <dd><p>The passages of one source.</p>
+<p>Raises when the source could not be read, or not whole (after the passages that could be),
+and when it holds no text file at all: a folder that is not mounted is often there and empty.
+<a class="reference internal" href="#qna.read_sources" title="qna.read_sources"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_sources()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">skipped=</span></code> collects the reasons instead of raising.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference internal" href="qna.sources.html#qna.sources.Passage" title="qna.sources.Passage"><code class="xref py py-class docutils literal notranslate"><span class="pre">Passage</span></code></a>]</span></p>
@@ -704,8 +709,11 @@ or a JSON list of strings or of <code class="docutils literal notranslate"><span
 
 <dl class="py function">
 <dt class="sig sig-object py" id="qna.read_sources">
-<span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">read_sources</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/sources.html#read_sources"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.read_sources" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">read_sources</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/sources.html#read_sources"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.read_sources" title="Link to this definition">#</a></dt>
 <dd><p>The passages of several sources, each read once.</p>
+<p>A source that cannot be read, or not whole, does not stop the others: a line on stderr
+names it, and the same line (<code class="docutils literal notranslate"><span class="pre">&lt;source&gt;:</span> <span class="pre">&lt;why&gt;</span></code>) is appended to <code class="docutils literal notranslate"><span class="pre">skipped</span></code> when a list
+is given (complete once every passage has been taken).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference internal" href="qna.sources.html#qna.sources.Passage" title="qna.sources.Passage"><code class="xref py py-class docutils literal notranslate"><span class="pre">Passage</span></code></a>]</span></p>
@@ -717,7 +725,8 @@ or a JSON list of strings or of <code class="docutils literal notranslate"><span
 <dt class="sig sig-object py" id="qna.render_markdown">
 <span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">render_markdown</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Repeat</span> <span class="pre">check'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/check.html#render_markdown"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.render_markdown" title="Link to this definition">#</a></dt>
 <dd><p>A report to read before asking: per draft, the hits and their hints, and a verdict line
-left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask).</p>
+left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask). Sources
+that could not be read come first: a miss there is not “never asked”.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -757,7 +766,7 @@ left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, 
 <dl class="py function">
 <dt class="sig sig-object py" id="qna.to_json">
 <span class="sig-prename descclassname"><span class="pre">qna.</span></span><span class="sig-name descname"><span class="pre">to_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">results</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qna/check.html#to_json"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qna.to_json" title="Link to this definition">#</a></dt>
-<dd><p>The results as JSON: a list of <code class="docutils literal notranslate"><span class="pre">{draft,</span> <span class="pre">hits}</span></code>.</p>
+<dd><p>The results as JSON: a list of <code class="docutils literal notranslate"><span class="pre">{draft,</span> <span class="pre">hits,</span> <span class="pre">not_searched}</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>

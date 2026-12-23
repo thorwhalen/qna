@@ -21,9 +21,9 @@ where the newest answers sit). Each file becomes passages:
 
 ### Functions
 
-| [`read_source`](#qna.sources.read_source)(source, \*[, max_chars])   | The passages of one source.                      |
-|-----------------------------------------------------------------------------------------|--------------------------------------------------|
-| [`read_sources`](#qna.sources.read_sources)(sources, \*[, max_chars]) | The passages of several sources, each read once. |
+| [`read_source`](#qna.sources.read_source)(source, \*[, max_chars])            | The passages of one source.                      |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------|
+| [`read_sources`](#qna.sources.read_sources)(sources, \*[, max_chars, skipped]) | The passages of several sources, each read once. |
 
 ### Classes
 
@@ -47,12 +47,20 @@ A file or folder to read, with its kind, an optional git ref and a label.
 
 The passages of one source.
 
+Raises when the source could not be read, or not whole (after the passages that could be),
+and when it holds no text file at all: a folder that is not mounted is often there and empty.
+[`read_sources()`](#qna.sources.read_sources) with `skipped=` collects the reasons instead of raising.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](#qna.sources.Passage)]
 
-### qna.sources.read_sources(sources, `*`, max_chars=1200)
+### qna.sources.read_sources(sources, `*`, max_chars=1200, skipped=None)
 
 The passages of several sources, each read once.
+
+A source that cannot be read, or not whole, does not stop the others: a line on stderr
+names it, and the same line (`<source>: <why>`) is appended to `skipped` when a list
+is given (complete once every passage has been taken).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](#qna.sources.Passage)]

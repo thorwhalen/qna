@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=8c5712d9"></script>
+    <script src="_static/documentation_options.js?v=282f96c0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4" />
+  <meta name="docsearch:version" content="0.0.5" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -342,7 +342,7 @@
 qna<span class="w"> </span>check<span class="w"> </span>myproject<span class="w"> </span>drafts.txt<span class="w">          </span><span class="c1"># what the project already holds about each draft question</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">drafts.txt</span></code> holds one question per line, optionally labelled (<code class="docutils literal notranslate"><span class="pre">Q1:</span> <span class="pre">…</span></code>), each ideally in two wordings: the person’s words, then the project’s own terms, joined by <code class="docutils literal notranslate"><span class="pre">||</span></code>. <code class="docutils literal notranslate"><span class="pre">qna</span> <span class="pre">check</span></code> ranks passages from everything the project’s scope names (question records, decisions, specifications, notes, transcripts, messages, even a git branch not merged yet) and prints, per draft, the closest hits with a hint: <em>answered in q-015</em>, <em>asked and never answered: chase</em>, <em>assumed, never confirmed</em>, <em>from a decision record</em>. The asking agent then marks each draft <strong>don’t ask</strong>, <strong>chase</strong>, <strong>narrow</strong>, <strong>revisit</strong> or <strong>ask</strong>, and asks only the gap.</p>
+<p><code class="docutils literal notranslate"><span class="pre">drafts.txt</span></code> holds one question per line, optionally labelled (<code class="docutils literal notranslate"><span class="pre">Q1:</span> <span class="pre">…</span></code>), each ideally in two wordings: the person’s words, then the project’s own terms, joined by <code class="docutils literal notranslate"><span class="pre">||</span></code>. <code class="docutils literal notranslate"><span class="pre">qna</span> <span class="pre">check</span></code> ranks passages from everything the project’s scope names (question records, decisions, specifications, notes, transcripts, messages, even a git branch not merged yet) and prints, per draft, the closest hits with a hint: <em>answered in q-015</em>, <em>asked and never answered: chase</em>, <em>assumed, never confirmed</em>, <em>from a decision record</em>. Sources that could not be read are listed first as <em>not searched</em> (<code class="docutils literal notranslate"><span class="pre">not_searched</span></code> in the JSON). The asking agent then marks each draft <strong>don’t ask</strong>, <strong>chase</strong>, <strong>narrow</strong>, <strong>revisit</strong> or <strong>ask</strong>, and asks only the gap.</p>
 <p>Standard library only (SQLite FTS5 for BM25). An optional semantic leg: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">qna[dense]</span></code>, then <code class="docutils literal notranslate"><span class="pre">--dense</span> <span class="pre">model2vec</span></code>.</p>
 <section id="the-ledger">
 <h2>The ledger<a class="headerlink" href="#the-ledger" title="Link to this heading">#</a></h2>
@@ -415,7 +415,7 @@ working_answer: Tuesday mornings
 <td><p>the question records the scope holds</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">qna</span> <span class="pre">sources</span> <span class="pre">SCOPE</span></code></p></td>
-<td><p>the sources a scope reads, with passage counts</p></td>
+<td><p>the sources a scope reads, with passage counts (<code class="docutils literal notranslate"><span class="pre">-</span></code>: nothing could be read; <code class="docutils literal notranslate"><span class="pre">12+</span></code>: not read whole)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">qna</span> <span class="pre">extract-spec</span></code></p></td>
 <td><p>the extraction procedure and candidate schema</p></td>
@@ -429,7 +429,7 @@ working_answer: Tuesday mornings
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 02:36 UTC from <a href="https://github.com/thorwhalen/qna/commit/9339e6548847e8f5965eae2cf0ab91094dbff904">9339e65</a> (main) · qna 0.0.4 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 11:18 UTC from <a href="https://github.com/thorwhalen/qna/commit/424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9">424c6b1</a> (main) · qna 0.0.5 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

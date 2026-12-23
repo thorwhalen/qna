@@ -24,11 +24,11 @@ revisits something on purpose.
 | [`parse_question`](#qna.parse_question)(text, \*[, path])                  | Parse a question file's text.                                                                                                                                               |
 | [`query_terms`](#qna.query_terms)(text, \*[, min_len])                  | The words of a question worth searching for, in order, each once.                                                                                                           |
 | [`read_source`](#qna.read_source)(source, \*[, max_chars])              | The passages of one source.                                                                                                                                                 |
-| [`read_sources`](#qna.read_sources)(sources, \*[, max_chars])            | The passages of several sources, each read once.                                                                                                                            |
+| [`read_sources`](#qna.read_sources)(sources, \*[, max_chars, skipped])   | The passages of several sources, each read once.                                                                                                                            |
 | [`render_markdown`](#qna.render_markdown)(results, \*[, title])             | A report to read before asking: per draft, the hits and their hints, and a verdict line left for the asking agent to fill (one of: don't ask, chase, narrow, revisit, ask). |
 | [`render_question`](#qna.render_question)(meta, \*[, basis, answers, ...])  | The text of a question file, front matter keys in the usual order.                                                                                                          |
 | [`scopes_dir`](#qna.scopes_dir)()                                      | Where scopes are found by name: `$QNA_SCOPES`, else `~/.config/qna/scopes`.                                                                                                 |
-| [`to_json`](#qna.to_json)(results)                                  | The results as JSON: a list of `{draft, hits}`.                                                                                                                             |
+| [`to_json`](#qna.to_json)(results)                                  | The results as JSON: a list of `{draft, hits, not_searched}`.                                                                                                               |
 
 ### Classes
 
@@ -40,7 +40,7 @@ revisits something on purpose.
 | [`Index`](#qna.Index)(passages, \*[, embedder])                   | An in-memory index of passages, searched one draft question at a time.          |
 | [`Passage`](#qna.Passage)(anchor, text, kind[, heading, date, ...]) | A piece of a source that a search ranks: its text, where it is, and what it is. |
 | [`Question`](#qna.Question)(meta[, body, answers, path])             | A question record: its front matter, its answers, and the rest of its body.     |
-| [`Result`](#qna.Result)(draft[, hits])                             | A draft and what the scope already holds about it.                              |
+| [`Result`](#qna.Result)(draft[, hits, not_searched])               | A draft and what the scope already holds about it.                              |
 | [`Scope`](#qna.Scope)(name, sources[, ledger])                    | A named set of sources, and where new question records go.                      |
 | [`Source`](#qna.Source)(path[, kind, ref, label, audience, ...])   | A file or folder to read, with its kind, an optional git ref and a label.       |
 
@@ -118,11 +118,14 @@ What a search sees: the question, its working answer, its answers and basis.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### *class* qna.Result(draft, hits=list())
+### *class* qna.Result(draft, hits=list(), not_searched=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A draft and what the scope already holds about it.
+
+`not_searched` names the scope’s sources that could not be read, or not whole
+(`<source>: <why>`): finding nothing says nothing about them.
 
 ### *class* qna.Scope(name, sources, ledger='')
 
@@ -195,12 +198,20 @@ The words of a question worth searching for, in order, each once.
 
 The passages of one source.
 
+Raises when the source could not be read, or not whole (after the passages that could be),
+and when it holds no text file at all: a folder that is not mounted is often there and empty.
+[`read_sources()`](#qna.read_sources) with `skipped=` collects the reasons instead of raising.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](qna.sources.html.md#qna.sources.Passage)]
 
-### qna.read_sources(sources, `*`, max_chars=1200)
+### qna.read_sources(sources, `*`, max_chars=1200, skipped=None)
 
 The passages of several sources, each read once.
+
+A source that cannot be read, or not whole, does not stop the others: a line on stderr
+names it, and the same line (`<source>: <why>`) is appended to `skipped` when a list
+is given (complete once every passage has been taken).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](qna.sources.html.md#qna.sources.Passage)]
@@ -208,7 +219,8 @@ The passages of several sources, each read once.
 ### qna.render_markdown(results, `*`, title='Repeat check')
 
 A report to read before asking: per draft, the hits and their hints, and a verdict line
-left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask).
+left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask). Sources
+that could not be read come first: a miss there is not “never asked”.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -237,7 +249,7 @@ Where scopes are found by name: `$QNA_SCOPES`, else `~/.config/qna/scopes`.
 
 ### qna.to_json(results)
 
-The results as JSON: a list of `{draft, hits}`.
+The results as JSON: a list of `{draft, hits, not_searched}`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

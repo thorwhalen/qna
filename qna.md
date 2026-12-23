@@ -1,4 +1,4 @@
-> built 2026-12-22 02:36 UTC from 9339e65 (main) · qna 0.0.4. Details: build_info.json
+> built 2026-12-23 11:18 UTC from 424c6b1 (main) · qna 0.0.5. Details: build_info.json
 
 # index.html.md
 
@@ -11,7 +11,7 @@ pip install qna
 qna check myproject drafts.txt          # what the project already holds about each draft question
 ```
 
-`drafts.txt` holds one question per line, optionally labelled (`Q1: …`), each ideally in two wordings: the person’s words, then the project’s own terms, joined by `||`. `qna check` ranks passages from everything the project’s scope names (question records, decisions, specifications, notes, transcripts, messages, even a git branch not merged yet) and prints, per draft, the closest hits with a hint: *answered in q-015*, *asked and never answered: chase*, *assumed, never confirmed*, *from a decision record*. The asking agent then marks each draft **don’t ask**, **chase**, **narrow**, **revisit** or **ask**, and asks only the gap.
+`drafts.txt` holds one question per line, optionally labelled (`Q1: …`), each ideally in two wordings: the person’s words, then the project’s own terms, joined by `||`. `qna check` ranks passages from everything the project’s scope names (question records, decisions, specifications, notes, transcripts, messages, even a git branch not merged yet) and prints, per draft, the closest hits with a hint: *answered in q-015*, *asked and never answered: chase*, *assumed, never confirmed*, *from a decision record*. Sources that could not be read are listed first as *not searched* (`not_searched` in the JSON). The asking agent then marks each draft **don’t ask**, **chase**, **narrow**, **revisit** or **ask**, and asks only the gap.
 
 Standard library only (SQLite FTS5 for BM25). An optional semantic leg: `pip install qna[dense]`, then `--dense model2vec`.
 
@@ -72,13 +72,13 @@ The shipped skill (`qna/data/skills/qna/SKILL.md`) is the procedure every questi
 
 ## Commands
 
-| command                      | does                                                                      |
-|------------------------------|---------------------------------------------------------------------------|
-| `qna check SCOPE [DRAFTS]`   | lookup before asking; `--json`, `-k N`, `--out FILE`, `--dense model2vec` |
-| `qna add SCOPE [CANDIDATES]` | apply JSON candidates to the ledger; `--dry-run`                          |
-| `qna list SCOPE`             | the question records the scope holds                                      |
-| `qna sources SCOPE`          | the sources a scope reads, with passage counts                            |
-| `qna extract-spec`           | the extraction procedure and candidate schema                             |
+| command                      | does                                                                                               |
+|------------------------------|----------------------------------------------------------------------------------------------------|
+| `qna check SCOPE [DRAFTS]`   | lookup before asking; `--json`, `-k N`, `--out FILE`, `--dense model2vec`                          |
+| `qna add SCOPE [CANDIDATES]` | apply JSON candidates to the ledger; `--dry-run`                                                   |
+| `qna list SCOPE`             | the question records the scope holds                                                               |
+| `qna sources SCOPE`          | the sources a scope reads, with passage counts (`-`: nothing could be read; `12+`: not read whole) |
+| `qna extract-spec`           | the extraction procedure and candidate schema                                                      |
 
 
 # api.html.md
@@ -117,11 +117,11 @@ revisits something on purpose.
 | [`parse_question`](_autosummary/qna.html.md#qna.parse_question)(text, \*[, path])                  | Parse a question file's text.                                                                                                                                               |
 | [`query_terms`](_autosummary/qna.html.md#qna.query_terms)(text, \*[, min_len])                  | The words of a question worth searching for, in order, each once.                                                                                                           |
 | [`read_source`](_autosummary/qna.html.md#qna.read_source)(source, \*[, max_chars])              | The passages of one source.                                                                                                                                                 |
-| [`read_sources`](_autosummary/qna.html.md#qna.read_sources)(sources, \*[, max_chars])            | The passages of several sources, each read once.                                                                                                                            |
+| [`read_sources`](_autosummary/qna.html.md#qna.read_sources)(sources, \*[, max_chars, skipped])   | The passages of several sources, each read once.                                                                                                                            |
 | [`render_markdown`](_autosummary/qna.html.md#qna.render_markdown)(results, \*[, title])             | A report to read before asking: per draft, the hits and their hints, and a verdict line left for the asking agent to fill (one of: don't ask, chase, narrow, revisit, ask). |
 | [`render_question`](_autosummary/qna.html.md#qna.render_question)(meta, \*[, basis, answers, ...])  | The text of a question file, front matter keys in the usual order.                                                                                                          |
 | [`scopes_dir`](_autosummary/qna.html.md#qna.scopes_dir)()                                      | Where scopes are found by name: `$QNA_SCOPES`, else `~/.config/qna/scopes`.                                                                                                 |
-| [`to_json`](_autosummary/qna.html.md#qna.to_json)(results)                                  | The results as JSON: a list of `{draft, hits}`.                                                                                                                             |
+| [`to_json`](_autosummary/qna.html.md#qna.to_json)(results)                                  | The results as JSON: a list of `{draft, hits, not_searched}`.                                                                                                               |
 
 ### Classes
 
@@ -133,7 +133,7 @@ revisits something on purpose.
 | [`Index`](_autosummary/qna.html.md#qna.Index)(passages, \*[, embedder])                   | An in-memory index of passages, searched one draft question at a time.          |
 | [`Passage`](_autosummary/qna.html.md#qna.Passage)(anchor, text, kind[, heading, date, ...]) | A piece of a source that a search ranks: its text, where it is, and what it is. |
 | [`Question`](_autosummary/qna.html.md#qna.Question)(meta[, body, answers, path])             | A question record: its front matter, its answers, and the rest of its body.     |
-| [`Result`](_autosummary/qna.html.md#qna.Result)(draft[, hits])                             | A draft and what the scope already holds about it.                              |
+| [`Result`](_autosummary/qna.html.md#qna.Result)(draft[, hits, not_searched])               | A draft and what the scope already holds about it.                              |
 | [`Scope`](_autosummary/qna.html.md#qna.Scope)(name, sources[, ledger])                    | A named set of sources, and where new question records go.                      |
 | [`Source`](_autosummary/qna.html.md#qna.Source)(path[, kind, ref, label, audience, ...])   | A file or folder to read, with its kind, an optional git ref and a label.       |
 
@@ -211,11 +211,14 @@ What a search sees: the question, its working answer, its answers and basis.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### *class* qna.Result(draft, hits=list())
+### *class* qna.Result(draft, hits=list(), not_searched=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A draft and what the scope already holds about it.
+
+`not_searched` names the scope’s sources that could not be read, or not whole
+(`<source>: <why>`): finding nothing says nothing about them.
 
 ### *class* qna.Scope(name, sources, ledger='')
 
@@ -288,12 +291,20 @@ The words of a question worth searching for, in order, each once.
 
 The passages of one source.
 
+Raises when the source could not be read, or not whole (after the passages that could be),
+and when it holds no text file at all: a folder that is not mounted is often there and empty.
+[`read_sources()`](_autosummary/qna.html.md#qna.read_sources) with `skipped=` collects the reasons instead of raising.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](_autosummary/qna.sources.html.md#qna.sources.Passage)]
 
-### qna.read_sources(sources, `*`, max_chars=1200)
+### qna.read_sources(sources, `*`, max_chars=1200, skipped=None)
 
 The passages of several sources, each read once.
+
+A source that cannot be read, or not whole, does not stop the others: a line on stderr
+names it, and the same line (`<source>: <why>`) is appended to `skipped` when a list
+is given (complete once every passage has been taken).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](_autosummary/qna.sources.html.md#qna.sources.Passage)]
@@ -301,7 +312,8 @@ The passages of several sources, each read once.
 ### qna.render_markdown(results, `*`, title='Repeat check')
 
 A report to read before asking: per draft, the hits and their hints, and a verdict line
-left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask).
+left for the asking agent to fill (one of: don’t ask, chase, narrow, revisit, ask). Sources
+that could not be read come first: a miss there is not “never asked”.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -330,7 +342,7 @@ Where scopes are found by name: `$QNA_SCOPES`, else `~/.config/qna/scopes`.
 
 ### qna.to_json(results)
 
-The results as JSON: a list of `{draft, hits}`.
+The results as JSON: a list of `{draft, hits, not_searched}`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -736,9 +748,9 @@ where the newest answers sit). Each file becomes passages:
 
 ### Functions
 
-| [`read_source`](_autosummary/qna.sources.html.md#qna.sources.read_source)(source, \*[, max_chars])   | The passages of one source.                      |
-|-----------------------------------------------------------------------------------------|--------------------------------------------------|
-| [`read_sources`](_autosummary/qna.sources.html.md#qna.sources.read_sources)(sources, \*[, max_chars]) | The passages of several sources, each read once. |
+| [`read_source`](_autosummary/qna.sources.html.md#qna.sources.read_source)(source, \*[, max_chars])            | The passages of one source.                      |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------|
+| [`read_sources`](_autosummary/qna.sources.html.md#qna.sources.read_sources)(sources, \*[, max_chars, skipped]) | The passages of several sources, each read once. |
 
 ### Classes
 
@@ -762,12 +774,20 @@ A file or folder to read, with its kind, an optional git ref and a label.
 
 The passages of one source.
 
+Raises when the source could not be read, or not whole (after the passages that could be),
+and when it holds no text file at all: a folder that is not mounted is often there and empty.
+[`read_sources()`](_autosummary/qna.sources.html.md#qna.sources.read_sources) with `skipped=` collects the reasons instead of raising.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](_autosummary/qna.sources.html.md#qna.sources.Passage)]
 
-### qna.sources.read_sources(sources, `*`, max_chars=1200)
+### qna.sources.read_sources(sources, `*`, max_chars=1200, skipped=None)
 
 The passages of several sources, each read once.
+
+A source that cannot be read, or not whole, does not stop the others: a line on stderr
+names it, and the same line (`<source>: <why>`) is appended to `skipped` when a list
+is given (complete once every passage has been taken).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Passage`](_autosummary/qna.sources.html.md#qna.sources.Passage)]
@@ -811,16 +831,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 02:36 UTC** from commit 9339e65 on branch main, for **qna 0.0.4** (from pyproject.toml).
+This documentation was built on **2026-12-23 11:18 UTC** from commit 424c6b1 on branch main, for **qna 0.0.5** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install qna` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 9339e6548847e8f5965eae2cf0ab91094dbff904 |
+| Commit              | 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -831,9 +853,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/qna                                                                |
-| Run          | 50955303961                                                                   |
+| Run          | 51318844152                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 9339e6548847e8f5965eae2cf0ab91094dbff904 (in the history of the built commit) |
+| Event commit | 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9 (in the history of the built commit) |
 
 ## Tools
 
@@ -858,13 +880,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.4, the same as the documented version.
+Latest release: 0.0.6, newer than the documented version (0.0.5).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/qna && cd qna
-git checkout 9339e6548847e8f5965eae2cf0ab91094dbff904
+git checkout 424c6b17c2e1ea5c2327bbbbdf4e62abee0e4ac9
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
