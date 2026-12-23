@@ -14,7 +14,7 @@ as data; ``ingest`` is never imported)::
     ingest_profile = "example"           # optional: also read ~/.config/ingest/profiles/example.toml
 
     [ledger]
-    path = "docs/questions"              # where `qna add` writes new question records
+    path = "docs/questions"              # where `qna add` writes new question records; read as a source too
 
     [[source]]
     path = "docs/meetings"
@@ -126,6 +126,18 @@ def _find(name_or_path: str) -> Path | None:
     return p if p.is_file() else None
 
 
+def _covers(source: Source, folder: str) -> bool:
+    """Whether reading ``source`` reads every file that is written in ``folder``."""
+    if source.ref or source.kind == "issues":
+        return False
+    path, target = Path(source.path).expanduser().resolve(), Path(folder).resolve()
+    if target == path:
+        return True
+    if source.exclude or not target.is_relative_to(path):
+        return False
+    return not any(part.startswith(".") for part in target.relative_to(path).parts)
+
+
 def load_scope(name_or_path: str) -> Scope:
     """Load a scope by name or path; with no qna scope file, fall back to an ingest profile."""
     f = _find(name_or_path)
@@ -143,6 +155,8 @@ def load_scope(name_or_path: str) -> Scope:
     if data.get("ingest_profile"):
         sources += _from_ingest(data["ingest_profile"])
     ledger = data.get("ledger", {}).get("path", "")
-    return Scope(
-        name=data.get("name", f.stem), sources=tuple(sources), ledger=_resolve(root, ledger) if ledger else ""
-    )
+    if ledger:
+        ledger = _resolve(root, ledger)
+        if not any(_covers(s, ledger) for s in sources):
+            sources.append(Source(path=ledger, kind="questions"))
+    return Scope(name=data.get("name", f.stem), sources=tuple(sources), ledger=ledger)

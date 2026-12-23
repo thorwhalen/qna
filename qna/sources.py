@@ -27,7 +27,7 @@ import subprocess
 import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
 
 from qna.record import TEMPLATE_FILE, parse_question
 
@@ -87,31 +87,45 @@ def _git_root(path: Path) -> Path:
     return Path(out.stdout.strip())
 
 
-def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
-    """(relative-to-source path, text) for each text file under ``path`` at git ``ref``."""
+def _matches(rel: PurePath, patterns: Iterable[str]) -> bool:
+    return any(rel.match(g) for g in patterns)
+
+
+def _files_at_ref(path: Path, ref: str, *, exclude: tuple[str, ...] = ()) -> Iterator[tuple[str, str]]:
+    """(path, text) for each text file under ``path`` at git ``ref``, or for ``path`` when it is a file there."""
     root = _git_root(path)
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     rel = "" if rel == "." else rel
     listed = subprocess.run(
-        ["git", "-C", str(root), "ls-tree", "-r", "--name-only", ref, "--", rel or "."],
+        ["git", "-C", str(root), "ls-tree", "-r", "-z", "--name-only", ref, "--", rel or "."],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
         check=True,
-    ).stdout.split("\n")
-    if rel and not any(listed):
+    ).stdout.split("\0")
+    names = [name for name in listed if name]
+    if rel and not names:
         raise FileNotFoundError(f"no such file or folder at {ref}")
-    if not any(name.endswith(TEXT_SUFFIXES) for name in listed):
-        raise FileNotFoundError(NO_TEXT_FILE)
-    for name in filter(None, listed):
-        if name.endswith(TEXT_SUFFIXES) and Path(name).name != TEMPLATE_FILE:
-            text = subprocess.run(
-                ["git", "-C", str(root), "show", f"{ref}:{name}"],
-                capture_output=True,
-                encoding="utf-8",
-                errors="replace",
-                check=True,
-            ).stdout
-            yield str(root / name), text
+    if names != [rel]:  # a folder; a file named as the source is read whatever its suffix
+        names = [name for name in names if name.endswith(TEXT_SUFFIXES)]
+        if not names:
+            raise FileNotFoundError(NO_TEXT_FILE)
+        folder = PurePosixPath(rel)
+        names = [
+            name
+            for name in names
+            if PurePosixPath(name).name != TEMPLATE_FILE
+            and not _matches(PurePosixPath(name).relative_to(folder), exclude)
+        ]
+    for name in names:
+        text = subprocess.run(
+            ["git", "-C", str(root), "show", f"{ref}:{name}"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+        ).stdout
+        yield str(root / name), text
 
 
 def _files(source: Source) -> Iterator[tuple[str, str]]:
@@ -123,7 +137,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
     """
     path = Path(source.path).expanduser()
     if source.ref:
-        yield from _files_at_ref(path, source.ref)
+        yield from _files_at_ref(path, source.ref, exclude=source.exclude)
         return
     if path.is_file():
         yield str(path), path.read_text(errors="replace")
@@ -132,13 +146,10 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         raise FileNotFoundError("no such file or folder")
     unread: list[OSError] = []
 
-    def excluded(rel: Path) -> bool:
-        return any(rel.match(g) for g in source.exclude)
-
     def refused(e: OSError) -> None:
         # silent only when the patterns leave out whatever text file the folder may hold
         folder = Path(e.filename).relative_to(path)
-        if not all(excluded(folder / f"\0{suffix}") for suffix in TEXT_SUFFIXES):
+        if not all(_matches(folder / f"\0{suffix}", source.exclude) for suffix in TEXT_SUFFIXES):
             unread.append(e)
 
     found = []
@@ -146,7 +157,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         subfolders[:] = [d for d in subfolders if not d.startswith(".")]
         found += [Path(folder) / n for n in names if n.endswith(TEXT_SUFFIXES) and not n.startswith(".")]
     for f in sorted(found):
-        if f.name == TEMPLATE_FILE or excluded(f.relative_to(path)):
+        if f.name == TEMPLATE_FILE or _matches(f.relative_to(path), source.exclude):
             continue
         try:
             if not stat.S_ISREG(f.stat().st_mode):  # is_file() hides a refusal from Python 3.14 on
