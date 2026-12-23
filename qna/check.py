@@ -148,8 +148,9 @@ def check(
         if scope is None:
             raise ValueError("give a scope (name, path or Scope) or passages")
         sc = load_scope(scope) if isinstance(scope, str) else scope
-        if not sc.sources:
-            not_searched.append(f"scope {sc.name}: it names no source")
+        if sc.names_no_source:
+            besides = " besides its ledger" if sc.sources else ""
+            not_searched.append(f"scope {sc.name}: it names no source{besides}")
         passages = list(read_sources(sc.sources, skipped=not_searched))
     index = Index(passages, embedder=embedder)
     results = []

@@ -700,3 +700,117 @@ def test_a_scope_with_no_source_says_so(tmp_path):
         """)
     [r] = check(["Anything?"], scope=str(scope))
     assert r.not_searched == ["scope typo: it names no source"]
+
+
+@pytest.fixture
+def branch(tmp_path):
+    """An invented repository whose branch ``answers`` holds files its working tree does not."""
+    repo = tmp_path / "repo"
+    _write(repo / "docs" / "a.md", "on main\n")
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+
+    def run(*args):
+        subprocess.run([*git, *args], check=True, capture_output=True)
+
+    run("init", "-q", "-b", "main")
+    run("add", ".")
+    run("commit", "-qm", "a")
+    run("checkout", "-qb", "answers")
+    (repo / "docs" / "café.md").write_text("the menu\n", encoding="utf-8")
+    _write(repo / "docs" / "drafts" / "b.md", "a draft\n")
+    _write(repo / "docs" / "notes.org", "the oven is electric\n")
+    run("add", ".")
+    run("commit", "-qm", "b")
+    run("checkout", "-q", "main")
+    return repo
+
+
+def test_a_file_name_with_accents_is_read_at_a_git_ref(branch):
+    from qna.sources import Source
+    texts, skipped = _skipped(Source(path=str(branch / "docs"), ref="answers"))
+    assert sorted(texts) == ["a draft", "on main", "the menu"] and skipped == []
+
+
+@pytest.mark.parametrize("folder, pattern", [("docs", "drafts/*"), ("docs", "b.md"), ("", "docs/drafts/*")])
+def test_exclude_applies_at_a_git_ref(branch, folder, pattern):
+    from qna.sources import Source
+    texts, skipped = _skipped(Source(path=str(branch / folder), ref="answers", exclude=(pattern,)))
+    assert sorted(texts) == ["on main", "the menu"] and skipped == []
+
+
+def test_a_file_named_as_the_source_is_read_at_a_ref_whatever_its_suffix(branch):
+    from qna.sources import Source
+    texts, skipped = _skipped(Source(path=str(branch / "docs" / "notes.org"), ref="answers"))
+    assert texts == ["the oven is electric"] and skipped == []
+
+
+@pytest.mark.parametrize("sources", [
+    "",
+    '[[source]]\npath = "docs"\nexclude = ["questions/*"]',
+    '[[source]]\npath = "docs/questions"\nref = "other"',
+])
+def test_the_ledger_is_read_when_no_source_covers_it(tmp_path, capsys, sources):
+    scope = tmp_path / "s.toml"
+    scope.write_text(f'[ledger]\npath = "docs/questions"\n{sources}\n')
+    sc = load_scope(str(scope))
+    add([{"question": "Is the rye loaf baked on Saturdays?", "source": "notes.md#L1"}], ledger=sc.ledger_path())
+    assert main(["list", str(scope)]) == 0
+    assert "Is the rye loaf baked on Saturdays?" in capsys.readouterr().out
+    [r] = check(["Is the rye loaf baked on Saturdays?"], scope=str(scope))
+    assert r.hits[0].kind == "questions"
+
+
+@pytest.mark.parametrize("path, ledger, n", [
+    ("docs", "docs/questions", 1), ("docs/questions", "docs/questions", 1),
+    ("docs/q", "docs/questions", 2), ("docs", "docs/.questions", 2),
+    ('docs"\nexclude = ["INDEX.md", "drafts/*"]\nlabel = "', "docs/questions", 1),
+])
+def test_the_ledger_is_not_named_twice(tmp_path, path, ledger, n):
+    scope = tmp_path / "s.toml"
+    scope.write_text(f'[ledger]\npath = "{ledger}"\n[[source]]\npath = "{path}"\n')
+    assert len(load_scope(str(scope)).sources) == n
+
+
+def test_a_mistyped_source_table_is_still_named_when_the_scope_has_a_ledger(tmp_path):
+    scope = tmp_path / "typo.toml"
+    scope.write_text('[ledger]\npath = "q"\n[[sources]]\npath = "notes"\n')
+    add([{"question": "Anything?", "source": "n.md#L1"}], ledger=tmp_path / "q")
+    [r] = check(["Anything?"], scope=str(scope))
+    assert r.hits and r.not_searched == ["scope typo: it names no source besides its ledger"]
+
+
+@pytest.mark.parametrize("name, text", [("", "the menu"), ("menu.org", "a list")])
+def test_a_path_with_decomposed_accents_is_read_at_a_git_ref(tmp_path, monkeypatch, name, text):
+    """What macOS does: git is asked for the decomposed path and answers with the composed one."""
+    import unicodedata
+    import qna.sources as qs
+    composed, listed = "café/" + (name or "menu.md"), subprocess.CompletedProcess
+    answers = {"rev-parse": f"{tmp_path}\n", "ls-tree": composed + "\0", "show": text}
+    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: listed(args, 0, next(v for k, v in answers.items() if k in args), ""))
+    path = tmp_path / unicodedata.normalize("NFD", "café") / name
+    assert _skipped(qs.Source(path=str(path), ref="main")) == ([text], [])
+
+
+def test_a_file_name_that_is_not_utf_8_is_read_and_printable(tmp_path, monkeypatch):
+    import qna.sources as qs
+    answers = {"rev-parse": f"{tmp_path}\n", "ls-tree": "docs/caf\udce9.md\0", "show": "the menu"}
+    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(args, 0, next(v for k, v in answers.items() if k in args), ""))
+    [p] = qs.read_source(qs.Source(path=str(tmp_path / "docs"), ref="main"))
+    assert p.text == "the menu" and "caf\ufffd.md" in p.anchor.encode("utf-8").decode()
+
+
+def test_a_name_that_git_holds_with_decomposed_accents_is_read_at_a_ref(tmp_path):
+    import qna.sources as qs
+
+    def git(*args, **kw):
+        done = subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, check=True, **kw)
+        return done.stdout.decode().strip()
+
+    git("init", "-q")
+    (tmp_path / "docs").mkdir()
+    blob = git("hash-object", "-w", "--stdin", input=b"the menu")
+    names = ("docs/a.md", '"docs/cafe\\314\\201.md"', "docs/z.md")
+    git("update-index", "--index-info", input="".join(f"100644 {blob}\t{name}\n" for name in names).encode())
+    commit = git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit-tree", git("write-tree"), "-m", "a")
+    texts, skipped = _skipped(qs.Source(path=str(tmp_path / "docs"), ref=commit))
+    assert (texts, skipped) == (["the menu"] * 3, [])
