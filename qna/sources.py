@@ -95,6 +95,8 @@ def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
         text=True,
         check=True,
     ).stdout.split("\n")
+    if rel and not any(listed):
+        raise FileNotFoundError(f"no such file or folder at {ref}")
     for name in filter(None, listed):
         if name.endswith(TEXT_SUFFIXES) and Path(name).name != TEMPLATE_FILE:
             text = subprocess.run(
@@ -112,7 +114,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         yield str(path), path.read_text(errors="replace")
         return
     if not path.is_dir():
-        return
+        raise FileNotFoundError("no such file or folder")
     for f in sorted(path.rglob("*")):
         if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES) or f.name == TEMPLATE_FILE:
             continue
@@ -230,7 +232,7 @@ def issue_passages(issues: Iterable[dict], *, repo: str) -> Iterator[Passage]:
 
 
 def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
-    """The passages of one source."""
+    """The passages of one source; ``FileNotFoundError`` when its file or folder is not there."""
     if source.kind == "issues":
         yield from issue_passages(_gh_issues(source.repo), repo=source.repo)
         return
@@ -278,8 +280,14 @@ def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iter
             )
 
 
-def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
-    """The passages of several sources, each read once."""
+def read_sources(
+    sources, *, max_chars: int = DEFAULT_CHUNK_CHARS, skipped: list[str] | None = None
+) -> Iterator[Passage]:
+    """The passages of several sources, each read once.
+
+    A source that cannot be read is skipped, with a line on stderr; the same line
+    (``<source>: <why>``) is appended to ``skipped`` when a list is given.
+    """
     seen: set[tuple[str, str]] = set()
     anchors: set[str] = set()  # a file inside two overlapping sources is ranked once, from the first
     for s in sources:
@@ -297,4 +305,7 @@ def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[P
             # stop the lookup; say which one was skipped so the report can name it as not searched
             where = s.repo or f"{s.path}{'@' + s.ref if s.ref else ''}"
             detail = (getattr(e, "stderr", "") or str(e)).strip().splitlines()[:1]
-            print(f"qna: skipped source {where}: {detail[0] if detail else e}", file=sys.stderr)
+            line = f"{where}: {detail[0] if detail else e}"
+            if skipped is not None:
+                skipped.append(line)
+            print(f"qna: skipped source {line}", file=sys.stderr)

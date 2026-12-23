@@ -18,7 +18,7 @@ Repeating a question someone already answered costs their goodwill and says we d
    - **revisit**: answered, but you are asking again on purpose. Say that it revisits, and why.
    - **ask**: nothing relevant. Prefer a yes/no on a working answer over an open question.
 4. **Check the dates.** An answer can be stale or superseded: a newer source wins, and an old answer becomes a confirmation ("on 3 March you said X: still right?").
-5. **Say what was not searched** (channels not in the scope, e.g. a chat nobody filed). A miss there is not "never asked".
+5. **Say what was not searched** (channels not in the scope, e.g. a chat nobody filed, and the sources the report lists as not searched). A miss there is not "never asked".
 
 The verdicts go in the draft's cover note to whoever sends it. When there is nothing to look in (no scope yet), say so in that note.
 

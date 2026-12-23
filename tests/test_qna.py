@@ -526,3 +526,54 @@ def test_the_template_is_not_read_as_a_record(project):
     _write(project / "questions" / "_template.md", TEMPLATE)
     passages = list(read_sources(load_scope("demo").sources))
     assert passages and not any("_template.md" in p.anchor for p in passages)
+
+
+@pytest.fixture
+def scope_with_gaps(tmp_path, monkeypatch):
+    _write(tmp_path / "notes" / "a.md", "# Hours\n\nThe bakery opens at seven.\n")
+    _write(tmp_path / "scopes" / "gaps.toml", f"""
+        root = '{tmp_path}'
+        [[source]]
+        path = "notes"
+        [[source]]
+        path = "ntoes"
+        """)
+    monkeypatch.setenv("QNA_SCOPES", str(tmp_path / "scopes"))
+    return "gaps"
+
+
+def test_a_missing_folder_is_named_in_the_report(scope_with_gaps, tmp_path, capsys):
+    from qna.check import render_markdown, to_json
+    results = check(["When does the bakery open?", "Who bakes?"], scope=scope_with_gaps)
+    want = f"{tmp_path / 'ntoes'}: no such file or folder"
+    assert [r.not_searched for r in results] == [[want], [want]]
+    assert results[0].hits  # the others are still searched
+    report = render_markdown(results)
+    assert report.count(want) == 1 and report.index("Not searched") < report.index("## 1.")
+    assert all(r["not_searched"] == [want] for r in json.loads(to_json(results)))
+    assert want in capsys.readouterr().err
+
+
+def test_no_note_when_every_source_was_read(project):
+    from qna.check import render_markdown
+    assert "Not searched" not in render_markdown(check(["Which day are deliveries made?"], scope="demo"))
+
+
+def test_sources_marks_the_one_it_cannot_read(scope_with_gaps, capsys):
+    from qna.__main__ import main
+    assert main(["sources", scope_with_gaps]) == 0
+    first, second = capsys.readouterr().out.splitlines()
+    assert first.split()[0] == "1" and second.split()[0] == "-" and second.endswith("ntoes")
+
+
+def test_a_folder_missing_at_a_git_ref_is_skipped_aloud(tmp_path):
+    from qna.sources import Source, read_sources
+    repo = tmp_path / "repo"
+    _write(repo / "docs" / "a.md", "text\n")
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-qm", "x"]):
+        subprocess.run([*git, *args], check=True)
+    skipped = []
+    sources = [Source(path=str(repo / d), ref="main") for d in ("docs", "dcos")]
+    assert len(list(read_sources(sources, skipped=skipped))) == 1
+    assert skipped == [f"{repo / 'dcos'}@main: no such file or folder at main"]
