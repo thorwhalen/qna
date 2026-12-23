@@ -25,6 +25,7 @@ import re
 import stat
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath, PurePosixPath
@@ -87,7 +88,12 @@ def _git_root(path: Path) -> Path:
     return Path(out.stdout.strip())
 
 
-def _matches(rel: PurePath, patterns: Iterable[str]) -> bool:
+def _composed(name: str) -> str:
+    return unicodedata.normalize("NFC", name)
+
+
+def matches_any(rel: PurePath, patterns: Iterable[str]) -> bool:
+    """Whether one of the glob ``patterns`` of a source's ``exclude`` leaves ``rel`` out."""
     return any(rel.match(g) for g in patterns)
 
 
@@ -106,17 +112,19 @@ def _files_at_ref(path: Path, ref: str, *, exclude: tuple[str, ...] = ()) -> Ite
     names = [name for name in listed if name]
     if rel and not names:
         raise FileNotFoundError(f"no such file or folder at {ref}")
-    if names != [rel]:  # a folder; a file named as the source is read whatever its suffix
+    # macOS may hand over a path with its accents decomposed, where git has them composed
+    is_file = [_composed(name) for name in names] == [_composed(rel)]
+    if not is_file:  # a file named as the source is read whatever its suffix
         names = [name for name in names if name.endswith(TEXT_SUFFIXES)]
         if not names:
             raise FileNotFoundError(NO_TEXT_FILE)
-        folder = PurePosixPath(rel)
-        names = [
-            name
-            for name in names
-            if PurePosixPath(name).name != TEMPLATE_FILE
-            and not _matches(PurePosixPath(name).relative_to(folder), exclude)
-        ]
+        depth = len(PurePosixPath(rel).parts)
+
+        def wanted(name: str) -> bool:
+            parts = PurePosixPath(name).parts
+            return parts[-1] != TEMPLATE_FILE and not matches_any(PurePosixPath(*parts[depth:]), exclude)
+
+        names = list(filter(wanted, names))
     for name in names:
         text = subprocess.run(
             ["git", "-C", str(root), "show", f"{ref}:{name}"],
@@ -125,7 +133,8 @@ def _files_at_ref(path: Path, ref: str, *, exclude: tuple[str, ...] = ()) -> Ite
             errors="replace",
             check=True,
         ).stdout
-        yield str(root / name), text
+        # a name that is not UTF-8 is shown as well as it can be: a report must be printable
+        yield str(root / name.encode("utf-8", "surrogateescape").decode("utf-8", "replace")), text
 
 
 def _files(source: Source) -> Iterator[tuple[str, str]]:
@@ -149,7 +158,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
     def refused(e: OSError) -> None:
         # silent only when the patterns leave out whatever text file the folder may hold
         folder = Path(e.filename).relative_to(path)
-        if not all(_matches(folder / f"\0{suffix}", source.exclude) for suffix in TEXT_SUFFIXES):
+        if not all(matches_any(folder / f"\0{suffix}", source.exclude) for suffix in TEXT_SUFFIXES):
             unread.append(e)
 
     found = []
@@ -157,7 +166,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         subfolders[:] = [d for d in subfolders if not d.startswith(".")]
         found += [Path(folder) / n for n in names if n.endswith(TEXT_SUFFIXES) and not n.startswith(".")]
     for f in sorted(found):
-        if f.name == TEMPLATE_FILE or _matches(f.relative_to(path), source.exclude):
+        if f.name == TEMPLATE_FILE or matches_any(f.relative_to(path), source.exclude):
             continue
         try:
             if not stat.S_ISREG(f.stat().st_mode):  # is_file() hides a refusal from Python 3.14 on

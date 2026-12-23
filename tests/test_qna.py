@@ -763,8 +763,37 @@ def test_the_ledger_is_read_when_no_source_covers_it(tmp_path, capsys, sources):
 @pytest.mark.parametrize("path, ledger, n", [
     ("docs", "docs/questions", 1), ("docs/questions", "docs/questions", 1),
     ("docs/q", "docs/questions", 2), ("docs", "docs/.questions", 2),
+    ('docs"\nexclude = ["INDEX.md", "drafts/*"]\nlabel = "', "docs/questions", 1),
 ])
 def test_the_ledger_is_not_named_twice(tmp_path, path, ledger, n):
     scope = tmp_path / "s.toml"
     scope.write_text(f'[ledger]\npath = "{ledger}"\n[[source]]\npath = "{path}"\n')
     assert len(load_scope(str(scope)).sources) == n
+
+
+def test_a_mistyped_source_table_is_still_named_when_the_scope_has_a_ledger(tmp_path):
+    scope = tmp_path / "typo.toml"
+    scope.write_text('[ledger]\npath = "q"\n[[sources]]\npath = "notes"\n')
+    add([{"question": "Anything?", "source": "n.md#L1"}], ledger=tmp_path / "q")
+    [r] = check(["Anything?"], scope=str(scope))
+    assert r.hits and r.not_searched == ["scope typo: it names no source besides its ledger"]
+
+
+@pytest.mark.parametrize("name, text", [("", "the menu"), ("menu.org", "a list")])
+def test_a_path_with_decomposed_accents_is_read_at_a_git_ref(tmp_path, monkeypatch, name, text):
+    """What macOS does: git is asked for the decomposed path and answers with the composed one."""
+    import unicodedata
+    import qna.sources as qs
+    composed, listed = "café/" + (name or "menu.md"), subprocess.CompletedProcess
+    answers = {"rev-parse": f"{tmp_path}\n", "ls-tree": composed + "\0", "show": text}
+    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: listed(args, 0, answers[args[3]], ""))
+    path = tmp_path / unicodedata.normalize("NFD", "café") / name
+    assert _skipped(qs.Source(path=str(path), ref="main")) == ([text], [])
+
+
+def test_a_file_name_that_is_not_utf_8_is_read_and_printable(tmp_path, monkeypatch):
+    import qna.sources as qs
+    answers = {"rev-parse": f"{tmp_path}\n", "ls-tree": "docs/caf\udce9.md\0", "show": "the menu"}
+    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(args, 0, answers[args[3]], ""))
+    [p] = qs.read_source(qs.Source(path=str(tmp_path / "docs"), ref="main"))
+    assert p.text == "the menu" and "caf\ufffd.md" in p.anchor.encode("utf-8").decode()

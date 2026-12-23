@@ -44,7 +44,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from qna.sources import Source
+from qna.sources import Source, matches_any
 
 __all__ = ["Scope", "load_scope", "scopes_dir"]
 
@@ -65,6 +65,11 @@ class Scope:
     name: str
     sources: tuple[Source, ...]
     ledger: str = ""  # folder for new records; default: the first local `questions` source
+
+    @property
+    def names_no_source(self) -> bool:
+        """Whether the scope file names nothing to read (its ledger is read all the same)."""
+        return all(s == _ledger_source(self.ledger) for s in self.sources)
 
     def ledger_path(self) -> Path:
         if self.ledger:
@@ -126,16 +131,27 @@ def _find(name_or_path: str) -> Path | None:
     return p if p.is_file() else None
 
 
+def _ledger_source(ledger: str) -> Source:
+    """The source a ledger is when no ``[[source]]`` covers it."""
+    return Source(path=ledger, kind="questions", label="the ledger, named under [ledger] only")
+
+
+# A record as `qna add` names it, to ask whether a source's patterns leave records out.
+_A_RECORD = "q-001-a-question.md"
+
+
 def _covers(source: Source, folder: str) -> bool:
-    """Whether reading ``source`` reads every file that is written in ``folder``."""
+    """Whether reading ``source`` reads the records that are written in ``folder``."""
     if source.ref or source.kind == "issues":
         return False
     path, target = Path(source.path).expanduser().resolve(), Path(folder).resolve()
     if target == path:
         return True
-    if source.exclude or not target.is_relative_to(path):
+    if not target.is_relative_to(path):
         return False
-    return not any(part.startswith(".") for part in target.relative_to(path).parts)
+    rel = target.relative_to(path)
+    hidden = any(part.startswith(".") for part in rel.parts)
+    return not hidden and not matches_any(rel / _A_RECORD, source.exclude)
 
 
 def load_scope(name_or_path: str) -> Scope:
@@ -158,5 +174,5 @@ def load_scope(name_or_path: str) -> Scope:
     if ledger:
         ledger = _resolve(root, ledger)
         if not any(_covers(s, ledger) for s in sources):
-            sources.append(Source(path=ledger, kind="questions"))
+            sources.append(_ledger_source(ledger))
     return Scope(name=data.get("name", f.stem), sources=tuple(sources), ledger=ledger)
