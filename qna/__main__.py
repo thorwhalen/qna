@@ -95,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
             skipped: list[str] = []
             n = sum(1 for _ in read_sources([s], skipped=skipped))
             ref = f" @{s.ref}" if s.ref else ""
-            print(f"{'-' if skipped else n:>6}  {s.kind:<10} {s.audience:<8} {s.path}{ref}")
+            print(f"{n or ('-' if skipped else 0):>6}  {s.kind:<10} {s.audience:<8} {s.repo or s.path}{ref}")
     elif args.cmd == "extract-spec":
         print((files("qna") / "data/skills/qna/references/extract.md").read_text())
     return 0

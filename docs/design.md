@@ -21,7 +21,7 @@ Research part 1 §7: capture failed historically because the people who recorded
 
 1. The asking agent writes its drafts, each in **two wordings**: the person's words and the project's terms. This is the cheap form of query expansion (research part 2 §1–2): lexical search misses a paraphrase that shares no word, and the project's own terms are what its documents use. A small embedding model is the optional second leg; whether it adds anything over a second wording is to be measured per corpus.
 2. `check` ranks passages from every source in the scope (question records, decisions, specifications, notes, transcripts, messages, git branches not merged yet) with SQLite FTS5 BM25 and Porter stemming. That is the standard library only, with no service and no index on disk. A semantic leg is a seam (`embedder=`), fused by reciprocal rank.
-3. Hits carry hints from the records: *answered in q-N*, *asked and never answered: chase*, *assumed, never confirmed*, *from a decision record*.
+3. Hits carry hints from the records: *answered in q-N*, *asked and never answered: chase*, *assumed, never confirmed*, *from a decision record*. The report names the sources that could not be read, or not whole: a silent gap there would make "nothing found" look like "never asked".
 4. **The verdict is the agent's** (research part 2 §1: judge sufficiency, not similarity; no global cosine threshold). It sorts each draft into don't ask, chase, narrow, revisit or ask, and cites what is known.
 
 ## Extraction and the record's growth

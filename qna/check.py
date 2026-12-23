@@ -67,8 +67,8 @@ class Finding:
 class Result:
     """A draft and what the scope already holds about it.
 
-    ``not_searched`` names the scope's sources that could not be read (``<source>: <why>``):
-    finding nothing says nothing about them.
+    ``not_searched`` names the scope's sources that could not be read, or not whole
+    (``<source>: <why>``): finding nothing says nothing about them.
     """
 
     draft: Draft
@@ -148,6 +148,8 @@ def check(
         if scope is None:
             raise ValueError("give a scope (name, path or Scope) or passages")
         sc = load_scope(scope) if isinstance(scope, str) else scope
+        if not sc.sources:
+            not_searched.append(f"scope {sc.name}: it names no source")
         passages = list(read_sources(sc.sources, skipped=not_searched))
     index = Index(passages, embedder=embedder)
     results = []
@@ -197,7 +199,7 @@ def render_markdown(results: Sequence[Result], *, title: str = "Repeat check") -
     not_searched = list(dict.fromkeys(s for r in results for s in r.not_searched))
     if not_searched:
         lines += [
-            "**Not searched** (these sources could not be read, so finding nothing is no answer about them):",
+            "**Not searched**, or not whole (so finding nothing is no answer about these):",
             "",
             *(f"- {s}" for s in not_searched),
             "",

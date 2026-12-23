@@ -577,3 +577,50 @@ def test_a_folder_missing_at_a_git_ref_is_skipped_aloud(tmp_path):
     sources = [Source(path=str(repo / d), ref="main") for d in ("docs", "dcos")]
     assert len(list(read_sources(sources, skipped=skipped))) == 1
     assert skipped == [f"{repo / 'dcos'}@main: no such file or folder at main"]
+
+
+def _skipped(*sources):
+    skipped = []
+    return [p.text for p in read_sources(sources, skipped=skipped)], skipped
+
+
+def test_an_empty_folder_is_not_a_searched_one(tmp_path):
+    from qna.sources import Source
+    (tmp_path / "mount").mkdir()
+    _write(tmp_path / "pdfs" / "a.pdf", "x")
+    sources = [Source(path=str(tmp_path / d)) for d in ("mount", "pdfs")]
+    assert _skipped(*sources) == ([], [f"{s.path}: no text file there" for s in sources])
+
+
+def test_a_source_read_in_part_gives_its_passages_and_is_named(tmp_path, monkeypatch):
+    import os
+    from qna.sources import Source
+    for name in ("a.md", "b.md", "c.md", "shut/d.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    read_text, scandir = Path.read_text, os.scandir
+
+    def refuse(path):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: refuse(p) if p.name == "b.md" else read_text(p, *a, **k))
+    monkeypatch.setattr(os, "scandir", lambda d=".": refuse(d) if str(d).endswith("shut") else scandir(d))
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    assert texts == ["text of a.md", "text of c.md"]
+    assert "not read whole" in why and "shut" in why and "(and 1 more)" in why
+
+
+def test_issues_that_cannot_be_listed_do_not_stop_the_others(tmp_path, monkeypatch):
+    from qna import sources as qs
+    _write(tmp_path / "a.md", "here\n")
+    monkeypatch.setattr(qs, "_gh_issues", lambda repo: json.loads("<html>"))
+    texts, [why] = _skipped(qs.Source(path="", kind="issues", repo="acme/asks"), qs.Source(path=str(tmp_path / "a.md")))
+    assert texts == ["here"] and why.startswith("acme/asks: ")
+
+
+def test_a_scope_with_no_source_says_so(tmp_path):
+    scope = _write(tmp_path / "typo.toml", """
+        [[sources]]
+        path = "notes"
+        """)
+    [r] = check(["Anything?"], scope=str(scope))
+    assert r.not_searched == ["scope typo: it names no source"]

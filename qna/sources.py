@@ -20,6 +20,7 @@ where the newest answers sit). Each file becomes passages:
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -100,12 +101,21 @@ def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
     for name in filter(None, listed):
         if name.endswith(TEXT_SUFFIXES) and Path(name).name != TEMPLATE_FILE:
             text = subprocess.run(
-                ["git", "-C", str(root), "show", f"{ref}:{name}"], capture_output=True, text=True, check=True
+                ["git", "-C", str(root), "show", f"{ref}:{name}"],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                check=True,
             ).stdout
             yield str(root / name), text
 
 
 def _files(source: Source) -> Iterator[tuple[str, str]]:
+    """(path, text) for each text file of a source.
+
+    What can be read is yielded first; then an ``OSError`` says what could not be, so that no
+    caller takes a source for read when it was not, or not whole.
+    """
     path = Path(source.path).expanduser()
     if source.ref:
         yield from _files_at_ref(path, source.ref)
@@ -115,13 +125,22 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         return
     if not path.is_dir():
         raise FileNotFoundError("no such file or folder")
-    for f in sorted(path.rglob("*")):
+    unread: list[OSError] = []
+    for f in sorted(Path(d) / name for d, _, names in os.walk(path, onerror=unread.append) for name in names):
         if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES) or f.name == TEMPLATE_FILE:
             continue
         rel = f.relative_to(path)
         if any(part.startswith(".") for part in rel.parts) or any(rel.match(g) for g in source.exclude):
             continue
-        yield str(f), f.read_text(errors="replace")
+        try:
+            text = f.read_text(errors="replace")
+        except OSError as e:
+            unread.append(e)
+            continue
+        yield str(f), text
+    if unread:
+        more = f" (and {len(unread) - 1} more)" if len(unread) > 1 else ""
+        raise OSError(f"not read whole: {unread[0]}{more}")
 
 
 def _chunks(text: str, *, max_chars: int) -> Iterator[tuple[int, str, str]]:
@@ -232,11 +251,17 @@ def issue_passages(issues: Iterable[dict], *, repo: str) -> Iterator[Passage]:
 
 
 def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
-    """The passages of one source; ``FileNotFoundError`` when its file or folder is not there."""
+    """The passages of one source.
+
+    Raises when the source could not be read, or not whole (after the passages that could be),
+    and when it holds no text file at all: a folder that is not mounted is often there and empty.
+    """
     if source.kind == "issues":
         yield from issue_passages(_gh_issues(source.repo), repo=source.repo)
         return
+    empty = True
     for file, text in _files(source):
+        empty = False
         m = _DATE.search(Path(file).name)
         date = m.group(1) if m else ""
         if text.startswith("---"):
@@ -278,6 +303,8 @@ def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iter
                 heading=heading,
                 date=date,
             )
+    if empty:
+        raise FileNotFoundError("no text file there")
 
 
 def read_sources(
@@ -285,8 +312,9 @@ def read_sources(
 ) -> Iterator[Passage]:
     """The passages of several sources, each read once.
 
-    A source that cannot be read is skipped, with a line on stderr; the same line
-    (``<source>: <why>``) is appended to ``skipped`` when a list is given.
+    A source that cannot be read, or not whole, does not stop the others: a line on stderr
+    names it, and the same line (``<source>: <why>``) is appended to ``skipped`` when a list
+    is given.
     """
     seen: set[tuple[str, str]] = set()
     anchors: set[str] = set()  # a file inside two overlapping sources is ranked once, from the first
@@ -300,7 +328,7 @@ def read_sources(
                 if p.anchor not in anchors:
                     anchors.add(p.anchor)
                     yield p
-        except (subprocess.CalledProcessError, FileNotFoundError, OSError) as e:
+        except (subprocess.CalledProcessError, OSError, ValueError) as e:
             # one unreadable source (a branch since deleted, a missing folder, no gh) must not
             # stop the lookup; say which one was skipped so the report can name it as not searched
             where = s.repo or f"{s.path}{'@' + s.ref if s.ref else ''}"
