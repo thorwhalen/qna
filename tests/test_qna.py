@@ -633,7 +633,7 @@ def test_a_link_to_nothing_is_named(tmp_path):
     _write(tmp_path / "notes" / "a.md", "here\n")
     (tmp_path / "notes" / "b.md").symlink_to(tmp_path / "not-mounted" / "b.md")
     texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
-    assert texts == ["here"] and "a link to nothing" in why
+    assert texts == ["here"] and "b.md" in why
 
 
 @pytest.mark.skipif(not getattr(__import__("os"), "geteuid", int)(), reason="permissions do not bind root")
@@ -648,6 +648,41 @@ def test_a_folder_that_cannot_be_entered_does_not_stop_the_source(tmp_path):
     finally:
         mid.chmod(0o755)
     assert texts == ["text of a.md", "text of z.md"] and "not read whole" in why
+
+
+@pytest.mark.parametrize("pattern", ["private/*", "sub", "a*", "???"])
+def test_a_refused_folder_is_named_when_a_pattern_does_not_cover_its_files(tmp_path, monkeypatch, pattern):
+    import os
+    from qna.sources import Source
+    _write(tmp_path / "notes" / "keep.md", "here\n")
+    for folder in ("private/x", "sub"):
+        _write(tmp_path / "notes" / folder / "deep.md", "there\n")
+    scandir = os.scandir
+
+    def refuse_some(d="."):
+        if Path(d).name in ("x", "sub"):
+            raise PermissionError(13, "Permission denied", str(d))
+        return scandir(d)
+
+    monkeypatch.setattr(os, "scandir", refuse_some)
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes"), exclude=(pattern,)))
+    assert texts == ["here"] and "(and 1 more)" in why
+
+
+def test_a_file_whose_stat_is_refused_is_named(tmp_path, monkeypatch):
+    from qna.sources import Source
+    for name in ("a.md", "b.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    real = Path.stat
+
+    def refuse(self, **kw):
+        if self.name == "b.md":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, **kw)
+
+    monkeypatch.setattr(Path, "stat", refuse)
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    assert texts == ["text of a.md"] and "not read whole" in why
 
 
 def test_issues_that_cannot_be_listed_do_not_stop_the_others(tmp_path, monkeypatch):

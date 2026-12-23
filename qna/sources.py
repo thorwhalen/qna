@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator
@@ -117,7 +118,8 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
     """(path, text) for each text file of a source.
 
     What can be read is yielded first; then an ``OSError`` says what could not be, so that no
-    caller takes a source for read when it was not, or not whole.
+    caller takes a source for read when it was not, or not whole. A link to a file is followed
+    (one that leads nowhere counts as unread); a link to a folder is not.
     """
     path = Path(source.path).expanduser()
     if source.ref:
@@ -134,8 +136,9 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         return any(rel.match(g) for g in source.exclude)
 
     def refused(e: OSError) -> None:
+        # silent only when the patterns leave out whatever text file the folder may hold
         folder = Path(e.filename).relative_to(path)
-        if not excluded(folder) and not excluded(folder / "any"):
+        if not all(excluded(folder / f"\0{suffix}") for suffix in TEXT_SUFFIXES):
             unread.append(e)
 
     found = []
@@ -146,9 +149,7 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         if f.name == TEMPLATE_FILE or excluded(f.relative_to(path)):
             continue
         try:
-            if not f.is_file():
-                if f.is_symlink() and not f.exists():
-                    unread.append(FileNotFoundError(f"a link to nothing: {f}"))
+            if not stat.S_ISREG(f.stat().st_mode):  # is_file() hides a refusal from Python 3.14 on
                 continue
             text = f.read_text(errors="replace")
         except OSError as e:
