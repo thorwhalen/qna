@@ -786,7 +786,7 @@ def test_a_path_with_decomposed_accents_is_read_at_a_git_ref(tmp_path, monkeypat
     import qna.sources as qs
     composed, listed = "café/" + (name or "menu.md"), subprocess.CompletedProcess
     answers = {"rev-parse": f"{tmp_path}\n", "ls-tree": composed + "\0", "show": text}
-    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: listed(args, 0, answers[args[3]], ""))
+    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: listed(args, 0, next(v for k, v in answers.items() if k in args), ""))
     path = tmp_path / unicodedata.normalize("NFD", "café") / name
     assert _skipped(qs.Source(path=str(path), ref="main")) == ([text], [])
 
@@ -794,7 +794,7 @@ def test_a_path_with_decomposed_accents_is_read_at_a_git_ref(tmp_path, monkeypat
 def test_a_file_name_that_is_not_utf_8_is_read_and_printable(tmp_path, monkeypatch):
     import qna.sources as qs
     answers = {"rev-parse": f"{tmp_path}\n", "ls-tree": "docs/caf\udce9.md\0", "show": "the menu"}
-    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(args, 0, answers[args[3]], ""))
+    monkeypatch.setattr(qs.subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(args, 0, next(v for k, v in answers.items() if k in args), ""))
     [p] = qs.read_source(qs.Source(path=str(tmp_path / "docs"), ref="main"))
     assert p.text == "the menu" and "caf\ufffd.md" in p.anchor.encode("utf-8").decode()
 

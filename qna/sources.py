@@ -126,12 +126,10 @@ def _files_at_ref(path: Path, ref: str, *, exclude: tuple[str, ...] = ()) -> Ite
 
         names = list(filter(wanted, names))
     # the name as git gave it: on macOS git composes the accents of its arguments, and misses it
-    as_named = {**os.environ, "GIT_CONFIG_COUNT": "1"}
-    as_named |= {"GIT_CONFIG_KEY_0": "core.precomposeunicode", "GIT_CONFIG_VALUE_0": "false"}
+    as_named = ("-c", "core.precomposeunicode=false")
     for name in names:
         text = subprocess.run(
-            ["git", "-C", str(root), "show", f"{ref}:{name}"],
-            env=as_named,
+            ["git", "-C", str(root), *as_named, "show", f"{ref}:{name}"],
             capture_output=True,
             encoding="utf-8",
             errors="replace",
