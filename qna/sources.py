@@ -20,7 +20,9 @@ where the newest answers sit). Each file becomes passages:
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator
@@ -45,6 +47,7 @@ KINDS = (
     "other",
 )
 TEXT_SUFFIXES = (".md", ".markdown", ".txt")
+NO_TEXT_FILE = "no text file there"
 DEFAULT_CHUNK_CHARS = 1200
 _DATE = re.compile(r"(20\d{2}-\d{2}-\d{2})")
 
@@ -95,15 +98,29 @@ def _files_at_ref(path: Path, ref: str) -> Iterator[tuple[str, str]]:
         text=True,
         check=True,
     ).stdout.split("\n")
+    if rel and not any(listed):
+        raise FileNotFoundError(f"no such file or folder at {ref}")
+    if not any(name.endswith(TEXT_SUFFIXES) for name in listed):
+        raise FileNotFoundError(NO_TEXT_FILE)
     for name in filter(None, listed):
         if name.endswith(TEXT_SUFFIXES) and Path(name).name != TEMPLATE_FILE:
             text = subprocess.run(
-                ["git", "-C", str(root), "show", f"{ref}:{name}"], capture_output=True, text=True, check=True
+                ["git", "-C", str(root), "show", f"{ref}:{name}"],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                check=True,
             ).stdout
             yield str(root / name), text
 
 
 def _files(source: Source) -> Iterator[tuple[str, str]]:
+    """(path, text) for each text file of a source.
+
+    What can be read is yielded first; then an ``OSError`` says what could not be, so that no
+    caller takes a source for read when it was not, or not whole. A link to a file is followed
+    (one that leads nowhere counts as unread); a link to a folder is not.
+    """
     path = Path(source.path).expanduser()
     if source.ref:
         yield from _files_at_ref(path, source.ref)
@@ -112,14 +129,38 @@ def _files(source: Source) -> Iterator[tuple[str, str]]:
         yield str(path), path.read_text(errors="replace")
         return
     if not path.is_dir():
-        return
-    for f in sorted(path.rglob("*")):
-        if not f.is_file() or not f.name.endswith(TEXT_SUFFIXES) or f.name == TEMPLATE_FILE:
+        raise FileNotFoundError("no such file or folder")
+    unread: list[OSError] = []
+
+    def excluded(rel: Path) -> bool:
+        return any(rel.match(g) for g in source.exclude)
+
+    def refused(e: OSError) -> None:
+        # silent only when the patterns leave out whatever text file the folder may hold
+        folder = Path(e.filename).relative_to(path)
+        if not all(excluded(folder / f"\0{suffix}") for suffix in TEXT_SUFFIXES):
+            unread.append(e)
+
+    found = []
+    for folder, subfolders, names in os.walk(path, onerror=refused):
+        subfolders[:] = [d for d in subfolders if not d.startswith(".")]
+        found += [Path(folder) / n for n in names if n.endswith(TEXT_SUFFIXES) and not n.startswith(".")]
+    for f in sorted(found):
+        if f.name == TEMPLATE_FILE or excluded(f.relative_to(path)):
             continue
-        rel = f.relative_to(path)
-        if any(part.startswith(".") for part in rel.parts) or any(rel.match(g) for g in source.exclude):
+        try:
+            if not stat.S_ISREG(f.stat().st_mode):  # is_file() hides a refusal from Python 3.14 on
+                continue
+            text = f.read_text(errors="replace")
+        except OSError as e:
+            unread.append(e)
             continue
-        yield str(f), f.read_text(errors="replace")
+        yield str(f), text
+    if unread:
+        more = f" (and {len(unread) - 1} more)" if len(unread) > 1 else ""
+        raise OSError(f"not read whole: {unread[0]}{more}")
+    if not found:
+        raise FileNotFoundError(NO_TEXT_FILE)
 
 
 def _chunks(text: str, *, max_chars: int) -> Iterator[tuple[int, str, str]]:
@@ -230,7 +271,12 @@ def issue_passages(issues: Iterable[dict], *, repo: str) -> Iterator[Passage]:
 
 
 def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
-    """The passages of one source."""
+    """The passages of one source.
+
+    Raises when the source could not be read, or not whole (after the passages that could be),
+    and when it holds no text file at all: a folder that is not mounted is often there and empty.
+    :func:`read_sources` with ``skipped=`` collects the reasons instead of raising.
+    """
     if source.kind == "issues":
         yield from issue_passages(_gh_issues(source.repo), repo=source.repo)
         return
@@ -278,8 +324,15 @@ def read_source(source: Source, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iter
             )
 
 
-def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[Passage]:
-    """The passages of several sources, each read once."""
+def read_sources(
+    sources, *, max_chars: int = DEFAULT_CHUNK_CHARS, skipped: list[str] | None = None
+) -> Iterator[Passage]:
+    """The passages of several sources, each read once.
+
+    A source that cannot be read, or not whole, does not stop the others: a line on stderr
+    names it, and the same line (``<source>: <why>``) is appended to ``skipped`` when a list
+    is given (complete once every passage has been taken).
+    """
     seen: set[tuple[str, str]] = set()
     anchors: set[str] = set()  # a file inside two overlapping sources is ranked once, from the first
     for s in sources:
@@ -292,9 +345,12 @@ def read_sources(sources, *, max_chars: int = DEFAULT_CHUNK_CHARS) -> Iterator[P
                 if p.anchor not in anchors:
                     anchors.add(p.anchor)
                     yield p
-        except (subprocess.CalledProcessError, FileNotFoundError, OSError) as e:
+        except (subprocess.CalledProcessError, OSError, ValueError) as e:
             # one unreadable source (a branch since deleted, a missing folder, no gh) must not
             # stop the lookup; say which one was skipped so the report can name it as not searched
             where = s.repo or f"{s.path}{'@' + s.ref if s.ref else ''}"
             detail = (getattr(e, "stderr", "") or str(e)).strip().splitlines()[:1]
-            print(f"qna: skipped source {where}: {detail[0] if detail else e}", file=sys.stderr)
+            line = f"{where}: {detail[0] if detail else e}"
+            if skipped is not None:
+                skipped.append(line)
+            print(f"qna: skipped source, or part of it: {line}", file=sys.stderr)

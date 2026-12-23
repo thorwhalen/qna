@@ -19,7 +19,7 @@ from pathlib import Path
 from qna.add import add
 from qna.check import check, parse_drafts, render_markdown, to_json
 from qna.scope import load_scope
-from qna.sources import read_source, read_sources
+from qna.sources import read_sources
 
 
 def _read(arg: str | None) -> str:
@@ -92,9 +92,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{r['id']}\t{r['status']}\t{len(r['answers'])}\t{r['question']}")
     elif args.cmd == "sources":
         for s in load_scope(args.scope).sources:
-            n = sum(1 for _ in read_source(s))
+            skipped: list[str] = []
+            n = sum(1 for _ in read_sources([s], skipped=skipped))
             ref = f" @{s.ref}" if s.ref else ""
-            print(f"{n:6d}  {s.kind:<10} {s.audience:<8} {s.path}{ref}")
+            count = (f"{n}+" if n else "-") if skipped else n
+            print(f"{count:>6}  {s.kind:<10} {s.audience:<8} {s.repo or s.path}{ref}")
     elif args.cmd == "extract-spec":
         print((files("qna") / "data/skills/qna/references/extract.md").read_text())
     return 0

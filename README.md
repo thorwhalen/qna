@@ -7,7 +7,7 @@ pip install qna
 qna check myproject drafts.txt          # what the project already holds about each draft question
 ```
 
-`drafts.txt` holds one question per line, optionally labelled (`Q1: …`), each ideally in two wordings: the person's words, then the project's own terms, joined by `||`. `qna check` ranks passages from everything the project's scope names (question records, decisions, specifications, notes, transcripts, messages, even a git branch not merged yet) and prints, per draft, the closest hits with a hint: *answered in q-015*, *asked and never answered: chase*, *assumed, never confirmed*, *from a decision record*. The asking agent then marks each draft **don't ask**, **chase**, **narrow**, **revisit** or **ask**, and asks only the gap.
+`drafts.txt` holds one question per line, optionally labelled (`Q1: …`), each ideally in two wordings: the person's words, then the project's own terms, joined by `||`. `qna check` ranks passages from everything the project's scope names (question records, decisions, specifications, notes, transcripts, messages, even a git branch not merged yet) and prints, per draft, the closest hits with a hint: *answered in q-015*, *asked and never answered: chase*, *assumed, never confirmed*, *from a decision record*. Sources that could not be read are listed first as *not searched* (`not_searched` in the JSON). The asking agent then marks each draft **don't ask**, **chase**, **narrow**, **revisit** or **ask**, and asks only the gap.
 
 Standard library only (SQLite FTS5 for BM25). An optional semantic leg: `pip install qna[dense]`, then `--dense model2vec`.
 
@@ -73,5 +73,5 @@ The shipped skill (`qna/data/skills/qna/SKILL.md`) is the procedure every questi
 | `qna check SCOPE [DRAFTS]` | lookup before asking; `--json`, `-k N`, `--out FILE`, `--dense model2vec` |
 | `qna add SCOPE [CANDIDATES]` | apply JSON candidates to the ledger; `--dry-run` |
 | `qna list SCOPE` | the question records the scope holds |
-| `qna sources SCOPE` | the sources a scope reads, with passage counts |
+| `qna sources SCOPE` | the sources a scope reads, with passage counts (`-`: nothing could be read; `12+`: not read whole) |
 | `qna extract-spec` | the extraction procedure and candidate schema |

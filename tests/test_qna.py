@@ -526,3 +526,177 @@ def test_the_template_is_not_read_as_a_record(project):
     _write(project / "questions" / "_template.md", TEMPLATE)
     passages = list(read_sources(load_scope("demo").sources))
     assert passages and not any("_template.md" in p.anchor for p in passages)
+
+
+@pytest.fixture
+def scope_with_gaps(tmp_path, monkeypatch):
+    _write(tmp_path / "notes" / "a.md", "# Hours\n\nThe bakery opens at seven.\n")
+    _write(tmp_path / "scopes" / "gaps.toml", f"""
+        root = '{tmp_path}'
+        [[source]]
+        path = "notes"
+        [[source]]
+        path = "ntoes"
+        """)
+    monkeypatch.setenv("QNA_SCOPES", str(tmp_path / "scopes"))
+    return "gaps"
+
+
+def test_a_missing_folder_is_named_in_the_report(scope_with_gaps, tmp_path, capsys):
+    from qna.check import render_markdown, to_json
+    results = check(["When does the bakery open?", "Who bakes?"], scope=scope_with_gaps)
+    want = f"{tmp_path / 'ntoes'}: no such file or folder"
+    assert [r.not_searched for r in results] == [[want], [want]]
+    assert results[0].hits  # the others are still searched
+    report = render_markdown(results)
+    assert report.count(want) == 1 and report.index("Not searched") < report.index("## 1.")
+    assert all(r["not_searched"] == [want] for r in json.loads(to_json(results)))
+    assert want in capsys.readouterr().err
+
+
+def test_no_note_when_every_source_was_read(project):
+    from qna.check import render_markdown
+    assert "Not searched" not in render_markdown(check(["Which day are deliveries made?"], scope="demo"))
+
+
+def test_sources_marks_the_one_it_cannot_read(scope_with_gaps, capsys):
+    from qna.__main__ import main
+    assert main(["sources", scope_with_gaps]) == 0
+    first, second = capsys.readouterr().out.splitlines()
+    assert first.split()[0] == "1" and second.split()[0] == "-" and second.endswith("ntoes")
+
+
+def test_a_folder_missing_at_a_git_ref_is_skipped_aloud(tmp_path):
+    from qna.sources import Source, read_sources
+    repo = tmp_path / "repo"
+    _write(repo / "docs" / "a.md", "text\n")
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-qm", "x"]):
+        subprocess.run([*git, *args], check=True)
+    skipped = []
+    sources = [Source(path=str(repo / d), ref="main") for d in ("docs", "dcos")]
+    assert len(list(read_sources(sources, skipped=skipped))) == 1
+    assert skipped == [f"{repo / 'dcos'}@main: no such file or folder at main"]
+
+
+def _skipped(*sources):
+    skipped = []
+    return [p.text for p in read_sources(sources, skipped=skipped)], skipped
+
+
+def test_an_empty_folder_is_not_a_searched_one(tmp_path):
+    from qna.sources import Source
+    (tmp_path / "mount").mkdir()
+    _write(tmp_path / "pdfs" / "a.pdf", "x")
+    sources = [Source(path=str(tmp_path / d)) for d in ("mount", "pdfs")]
+    assert _skipped(*sources) == ([], [f"{s.path}: no text file there" for s in sources])
+
+
+def test_a_source_read_in_part_gives_its_passages_and_is_named(tmp_path, monkeypatch):
+    import os
+    from qna.sources import Source
+    for name in ("a.md", "b.md", "c.md", "shut/d.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    read_text, scandir = Path.read_text, os.scandir
+
+    def refuse(path):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: refuse(p) if p.name == "b.md" else read_text(p, *a, **k))
+    monkeypatch.setattr(os, "scandir", lambda d=".": refuse(d) if str(d).endswith("shut") else scandir(d))
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    assert texts == ["text of a.md", "text of c.md"]
+    assert "not read whole" in why and "shut" in why and "(and 1 more)" in why
+
+
+def test_what_the_scope_leaves_out_raises_no_alarm(tmp_path, monkeypatch):
+    import os
+    from qna.sources import Source
+    for name in ("a.md", ".cache/b.md", "private/c.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    _write(tmp_path / "ledger" / "_template.md", "---\nquestion: One\n---\n")
+    scandir = os.scandir
+
+    def refuse_some(d="."):
+        if str(d).endswith((".cache", "private")):
+            raise PermissionError(13, "Permission denied", str(d))
+        return scandir(d)
+
+    monkeypatch.setattr(os, "scandir", refuse_some)
+    notes = Source(path=str(tmp_path / "notes"), exclude=("private/*",))
+    assert _skipped(notes, Source(path=str(tmp_path / "ledger"))) == (["text of a.md"], [])
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "geteuid"), reason="links need a privilege on Windows")
+def test_a_link_to_nothing_is_named(tmp_path):
+    from qna.sources import Source
+    _write(tmp_path / "notes" / "a.md", "here\n")
+    (tmp_path / "notes" / "b.md").symlink_to(tmp_path / "not-mounted" / "b.md")
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    assert texts == ["here"] and "b.md" in why
+
+
+@pytest.mark.skipif(not getattr(__import__("os"), "geteuid", int)(), reason="permissions do not bind root")
+def test_a_folder_that_cannot_be_entered_does_not_stop_the_source(tmp_path):
+    from qna.sources import Source
+    for name in ("a.md", "mid/m.md", "z.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    mid = tmp_path / "notes" / "mid"
+    mid.chmod(0o444)
+    try:
+        texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    finally:
+        mid.chmod(0o755)
+    assert texts == ["text of a.md", "text of z.md"] and "not read whole" in why
+
+
+@pytest.mark.parametrize("pattern", ["private/*", "sub", "a*", "???"])
+def test_a_refused_folder_is_named_when_a_pattern_does_not_cover_its_files(tmp_path, monkeypatch, pattern):
+    import os
+    from qna.sources import Source
+    _write(tmp_path / "notes" / "keep.md", "here\n")
+    for folder in ("private/x", "sub"):
+        _write(tmp_path / "notes" / folder / "deep.md", "there\n")
+    scandir = os.scandir
+
+    def refuse_some(d="."):
+        if Path(d).name in ("x", "sub"):
+            raise PermissionError(13, "Permission denied", str(d))
+        return scandir(d)
+
+    monkeypatch.setattr(os, "scandir", refuse_some)
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes"), exclude=(pattern,)))
+    assert texts == ["here"] and "(and 1 more)" in why
+
+
+def test_a_file_whose_stat_is_refused_is_named(tmp_path, monkeypatch):
+    from qna.sources import Source
+    for name in ("a.md", "b.md"):
+        _write(tmp_path / "notes" / name, f"text of {name}\n")
+    real = Path.stat
+
+    def refuse(self, **kw):
+        if self.name == "b.md":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, **kw)
+
+    monkeypatch.setattr(Path, "stat", refuse)
+    texts, [why] = _skipped(Source(path=str(tmp_path / "notes")))
+    assert texts == ["text of a.md"] and "not read whole" in why
+
+
+def test_issues_that_cannot_be_listed_do_not_stop_the_others(tmp_path, monkeypatch):
+    from qna import sources as qs
+    _write(tmp_path / "a.md", "here\n")
+    monkeypatch.setattr(qs, "_gh_issues", lambda repo: json.loads("<html>"))
+    texts, [why] = _skipped(qs.Source(path="", kind="issues", repo="acme/asks"), qs.Source(path=str(tmp_path / "a.md")))
+    assert texts == ["here"] and why.startswith("acme/asks: ")
+
+
+def test_a_scope_with_no_source_says_so(tmp_path):
+    scope = _write(tmp_path / "typo.toml", """
+        [[sources]]
+        path = "notes"
+        """)
+    [r] = check(["Anything?"], scope=str(scope))
+    assert r.not_searched == ["scope typo: it names no source"]

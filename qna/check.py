@@ -65,10 +65,15 @@ class Finding:
 
 @dataclass
 class Result:
-    """A draft and what the scope already holds about it."""
+    """A draft and what the scope already holds about it.
+
+    ``not_searched`` names the scope's sources that could not be read, or not whole
+    (``<source>: <why>``): finding nothing says nothing about them.
+    """
 
     draft: Draft
     hits: list[Finding] = field(default_factory=list)
+    not_searched: list[str] = field(default_factory=list)
 
 
 def parse_drafts(text: str) -> list[Draft]:
@@ -138,11 +143,14 @@ def check(
     embedder: Embedder | None = None,
 ) -> list[Result]:
     """What the scope (or the given passages) already holds about each draft question."""
+    not_searched: list[str] = []
     if passages is None:
         if scope is None:
             raise ValueError("give a scope (name, path or Scope) or passages")
         sc = load_scope(scope) if isinstance(scope, str) else scope
-        passages = list(read_sources(sc.sources))
+        if not sc.sources:
+            not_searched.append(f"scope {sc.name}: it names no source")
+        passages = list(read_sources(sc.sources, skipped=not_searched))
     index = Index(passages, embedder=embedder)
     results = []
     for d in drafts:
@@ -151,6 +159,7 @@ def check(
         results.append(
             Result(
                 draft=d,
+                not_searched=list(not_searched),
                 hits=[
                     Finding(
                         anchor=h.passage.anchor,
@@ -169,9 +178,9 @@ def check(
 
 
 def to_json(results: Sequence[Result]) -> str:
-    """The results as JSON: a list of ``{draft, hits}``."""
+    """The results as JSON: a list of ``{draft, hits, not_searched}``."""
     return json.dumps(
-        [{"draft": asdict(r.draft), "hits": [asdict(h) for h in r.hits]} for r in results],
+        [asdict(r) for r in results],
         indent=2,
         ensure_ascii=False,
     )
@@ -179,13 +188,22 @@ def to_json(results: Sequence[Result]) -> str:
 
 def render_markdown(results: Sequence[Result], *, title: str = "Repeat check") -> str:
     """A report to read before asking: per draft, the hits and their hints, and a verdict line
-    left for the asking agent to fill (one of: don't ask, chase, narrow, revisit, ask)."""
+    left for the asking agent to fill (one of: don't ask, chase, narrow, revisit, ask). Sources
+    that could not be read come first: a miss there is not "never asked"."""
     lines = [
         f"# {title}",
         "",
         "Verdict per draft, to fill in after reading the hits: " + ", ".join(VERDICTS) + ".",
         "",
     ]
+    not_searched = list(dict.fromkeys(s for r in results for s in r.not_searched))
+    if not_searched:
+        lines += [
+            "**Not searched**, or not whole (so finding nothing is no answer about these):",
+            "",
+            *(f"- {s}" for s in not_searched),
+            "",
+        ]
     for n, r in enumerate(results, start=1):
         label = r.draft.label or str(n)
         lines += [f"## {label}. {r.draft.text}", "", "Verdict: _to fill_", ""]
